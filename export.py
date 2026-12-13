@@ -36,13 +36,20 @@ AGGREGATORS = {"Hacker News", "AI Incident Database"}
 
 def news_key(row):
     """計算新聞在記憶體中的去重鍵；公開資料的 id 與 url 維持實際收錄網址。"""
-    u = urllib.parse.urlparse(row["url"])
+    u = urllib.parse.urlparse(rules.clean_url(row["url"]))
     if (row["source"] in TECHNEWS_SOURCES and u.scheme in ("http", "https") and u.netloc in TECHNEWS_HOSTS
             and not u.query and not u.fragment):
         m = TECHNEWS_PATH.fullmatch(u.path)
         if m:
             return ("technews", m.group(1), row["date"], row["title"])
-    return ("id", row["id"])
+    return ("id", id_key(row["id"]))
+
+
+def id_key(ident):
+    try:
+        return rules.clean_url(ident) if ident.startswith(("http://", "https://")) else ident
+    except ValueError:
+        return ident
 
 
 def valid_date(s):
@@ -84,7 +91,7 @@ def put(rows, ids, row):
 
     同一網址或同篇新聞（科技新報同路徑）不會「變新」：保留較早日期與最早首次收錄時間。
     """
-    k = ids.get(row["id"]) or news_key(row)  # 同一 id 改了標題或日期也只留一筆
+    k = ids.get(id_key(row["id"])) or news_key(row)  # 同一 id 改了標題或日期也只留一筆
     old = rows.get(k)
     if old:
         merged = {**row, "id": old["id"], "url": old["url"], "date": min(old["date"], row["date"])}
@@ -101,7 +108,7 @@ def put(rows, ids, row):
             merged.pop("seen", None)
         row = merged
     rows[k] = row
-    ids[row["id"]] = k
+    ids[id_key(row["id"])] = k
 
 
 def capped(rows):
@@ -132,6 +139,10 @@ def merge(incoming):
                 continue
             if row["date"] < START or row["date"] > latest:
                 continue
+            original = row["url"]
+            row["url"] = rules.clean_url(original)
+            if row["id"] == original:
+                row["id"] = row["url"]
             put(fresh[r["kind"]], ids[r["kind"]], row)
     return sum(store(rows, kind) for kind, rows in fresh.items() if rows)
 
@@ -149,7 +160,7 @@ def store(fresh, kind="news"):
     known = set(rows)
     now = dt.datetime.now(ZoneInfo("Asia/Taipei")).strftime("%Y-%m-%d %H:%M")
     for row in sorted(fresh.values(), key=lambda r: (r["date"], r.get("seen", now), r["id"])):
-        if (ids.get(row["id"]) or news_key(row)) not in rows:
+        if (ids.get(id_key(row["id"])) or news_key(row)) not in rows:
             row = {**row, "seen": row.get("seen", now)}
         put(rows, ids, row)
     rows = capped(rows)

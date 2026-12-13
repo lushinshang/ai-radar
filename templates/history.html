@@ -11,60 +11,108 @@
 </style>
 </head>
 <body>
+<a class="skip-link" href="#results">跳到查詢結果</a>
 <header class="hero"><div class="wrap">
-  <h1>歷史查詢</h1>
+  <div class="header-row"><h1>歷史查詢</h1><nav aria-label="網站導覽"><a class="page-link" href="index.html">最新消息</a><a class="page-link" href="docs.html">網站說明</a></nav></div>
   <p class="lead">資料自 2026-12-11 起收集。</p>
-  <nav><a class="pill" href="index.html">回最新消息</a><a class="pill" href="docs.html">網站說明</a></nav>
-  <div class="tools"><select id="month" aria-label="月份"></select><input type="search" id="q" placeholder="搜尋標題或來源" aria-label="搜尋標題或來源"></div>
+  <nav class="seg categories" aria-label="分類"><button type="button" data-group="" aria-pressed="true">全部</button>{{GROUPNAV}}</nav>
 </div></header>
+<div class="sticky-tools"><div class="wrap tools">
+  <select id="month" aria-label="月份"></select>
+  <div class="search-box"><input type="search" id="q" placeholder="搜尋標題或來源" aria-label="搜尋標題或來源"><button type="button" id="q-clear" aria-label="清除搜尋" hidden>×</button></div>
+  <div class="seg" role="group" aria-label="地區"><button type="button" data-region="" aria-pressed="true">全部</button><button type="button" data-region="tw" aria-pressed="false">臺灣</button><button type="button" data-region="intl" aria-pressed="false">國際</button></div>
+</div></div>
 <div class="wrap">
-  <p class="n" id="count" role="status"></p>
-  <main><div class="cards" id="list"></div><button type="button" id="more" hidden>顯示更多</button></main>
+  <div class="result-bar"><p id="count" role="status">資料載入中…</p></div>
+  <main id="results" tabindex="-1" aria-busy="true"><h2 class="latest-heading">查詢結果</h2>
+    <div class="cards" id="skeleton" aria-hidden="true"><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div></div>
+    <div id="list"></div><div class="empty-card" id="empty" hidden><p>目前沒有符合條件的消息。</p><p>試試其他月份、分類或搜尋詞。</p><button type="button" id="clear">清除所有篩選</button></div><button type="button" id="more" hidden>顯示更多</button>
+    <noscript>歷史查詢需要 JavaScript 才能載入資料。</noscript>
+  </main>
   <footer><p>標題與內容權利屬原出處。{{TAKEDOWN}}</p></footer>
 </div>
 <script>
-const $ = id => document.getElementById(id);
-const norm = t => t.toLowerCase().replace(/臺/g, '台');
-let rows = [], limit = 100, seq = 0, manifest = {};
+const $ = id => document.getElementById(id), $$ = s => [...document.querySelectorAll(s)];
+const sourceMap = {{SOURCE_MAP}};
+const norm = t => t.toLowerCase().replace(/臺/g, '台').replace(/\s+/g, ' ').trim();
+let rows = [], limit = 100, seq = 0, manifest = {}, months = [], group = '', region = '', loading = true, failed = false;
 function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; }
+function classification(r) {
+  const [g, area] = Object.hasOwn(sourceMap, r.source) ? sourceMap[r.source] : ['media', 'intl'];
+  return [r.source === 'AI Incident Database' ? 'incidents' : ('handle' in r ? 'social' : g), area];
+}
+function md(date) { return `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`; }
 function card(r) {
-  const c = el('article', 'card'), meta = el('p', 'meta'), a = el('a', 'title', r.title);
-  meta.append(el('span', '', r.source), el('time', '', r.date));
-  if (/^https?:\/\//.test(r.url)) { a.href = r.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; }
-  c.append(meta, a);
-  return c;
+  const c = el('article', 'card'), meta = el('p', 'meta'), a = el('a', 'title', r.title), time = el('time', '', md(r.date));
+  time.dateTime = r.date; meta.append(el('span', 'src', r.source), time);
+  if (/^https?:\/\//i.test(r.url)) { a.href = r.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; const ext = el('span', 'ext', '↗'); ext.setAttribute('aria-hidden', 'true'); a.append(ext); }
+  c.append(meta, a); return c;
+}
+function syncURL() {
+  const url = new URL(location.href);
+  for (const key of ['month', 'g', 'r', 'q']) url.searchParams.delete(key);
+  if ($('month').value) url.searchParams.set('month', $('month').value);
+  if (group) url.searchParams.set('g', group);
+  if (region) url.searchParams.set('r', region);
+  if ($('q').value) url.searchParams.set('q', $('q').value);
+  history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+}
+function restoreURL() {
+  const p = new URLSearchParams(location.search);
+  group = $$('[data-group]').some(b => b.dataset.group === p.get('g')) ? p.get('g') : '';
+  region = ['tw', 'intl'].includes(p.get('r')) ? p.get('r') : '';
+  $('q').value = p.get('q') || '';
+  $('month').value = months.includes(p.get('month')) ? p.get('month') : (months[0] || '');
+}
+function controls() {
+  $('q-clear').hidden = !$('q').value;
+  for (const b of $$('[data-group]')) b.setAttribute('aria-pressed', b.dataset.group === group);
+  for (const b of $$('[data-region]')) b.setAttribute('aria-pressed', b.dataset.region === region);
 }
 function render() {
-  const q = norm($('q').value.trim());
-  const hit = q ? rows.filter(r => norm(r.source + ' ' + r.title).includes(q)) : rows;
-  $('count').textContent = `${hit.length} 則`;
-  $('list').replaceChildren(...hit.slice(0, limit).map(card));
-  $('more').hidden = hit.length <= limit;
+  controls(); if (loading || failed) return;
+  const q = norm($('q').value);
+  const hit = rows.filter(r => { const [g, area] = classification(r); return (!group || group === g) && (!region || region === area) && (!q || norm(r.source + ' ' + r.title).includes(q)); });
+  $('count').textContent = `符合 ${hit.length} 則`;
+  const sections = new Map();
+  for (const r of hit.slice(0, limit)) {
+    if (!sections.has(r.date)) { const section = el('section', 'timeline'), cards = el('div', 'cards'); section.append(el('h2', '', md(r.date)), cards); sections.set(r.date, {section, cards}); }
+    sections.get(r.date).cards.append(card(r));
+  }
+  $('list').replaceChildren(...[...sections.values()].map(x => x.section));
+  $('empty').hidden = hit.length !== 0; $('more').hidden = hit.length <= limit;
 }
+function busy(value) { loading = value; $('results').setAttribute('aria-busy', String(value)); $('skeleton').hidden = !value; if (value) { $('count').textContent = '資料載入中…'; $('list').replaceChildren(); $('empty').hidden = true; $('more').hidden = true; } }
 async function load() {
-  const mine = ++seq;
+  const mine = ++seq, month = $('month').value; failed = false; busy(true);
   try {
-    const month = $('month').value;
     const texts = await Promise.all(['news', 'papers', 'social'].filter(kind => (manifest[kind] || []).includes(month)).map(async kind => {
-      const r = await fetch(`data/${kind}/${month}.jsonl`);
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      return r.text();
+      const r = await fetch(`data/${kind}/${month}.jsonl`); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.text();
     }));
     if (mine !== seq) return;
-    rows = texts.flatMap(text => text.split('\n').filter(Boolean).map(l => JSON.parse(l))).sort((a, b) => b.date.localeCompare(a.date));
-    limit = 100;
-    render();
-  } catch (e) { if (mine === seq) { $('count').textContent = `讀取失敗：${e.message}`; $('list').replaceChildren(); } }
+    rows = texts.flatMap(text => text.split('\n').filter(l => l.trim()).map(l => JSON.parse(l))).sort((a, b) => b.date.localeCompare(a.date));
+    limit = 100; busy(false); render();
+  } catch (e) { if (mine === seq) { failed = true; busy(false); $('count').textContent = `讀取失敗：${e.message}`; } }
 }
-fetch('data/manifest.json').then(r => r.json()).then(m => {
-  manifest = m;
-  const months = [...new Set([...(m.news || []), ...(m.papers || []), ...(m.social || [])])].sort().reverse();
-  $('month').replaceChildren(...months.map(x => el('option', '', x)));
-  if (months.length) load(); else $('count').textContent = '目前沒有資料。';
-}).catch(() => $('count').textContent = '目前沒有資料。');
-$('month').onchange = load;
-$('q').oninput = () => { limit = 100; render(); };
+async function init() {
+  try {
+    const response = await fetch('data/manifest.json'); if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    manifest = await response.json();
+    months = [...new Set([...(manifest.news || []), ...(manifest.papers || []), ...(manifest.social || [])])].sort().reverse();
+    $('month').replaceChildren(...months.map(x => el('option', '', x))); restoreURL(); controls();
+    if (months.length) { syncURL(); await load(); } else { busy(false); render(); }
+  } catch (e) { failed = true; busy(false); $('count').textContent = `讀取失敗：${e.message}`; }
+}
+function changed() { limit = 100; controls(); syncURL(); render(); }
+$('month').onchange = () => { syncURL(); load(); };
+$('q').oninput = changed;
+$('q-clear').onclick = () => { $('q').value = ''; changed(); $('q').focus(); };
+for (const b of $$('[data-group]')) b.onclick = () => { group = b.dataset.group; changed(); };
+for (const b of $$('[data-region]')) b.onclick = () => { region = b.dataset.region; changed(); };
+$('clear').onclick = () => { const previous = $('month').value; group = ''; region = ''; $('q').value = ''; $('month').value = months[0] || ''; changed(); if ($('month').value !== previous) load(); };
 $('more').onclick = () => { limit += 200; render(); };
+window.addEventListener('popstate', () => { const previous = $('month').value; restoreURL(); controls(); if ($('month').value !== previous) load(); else { limit = 100; render(); } });
+init();
 </script>
 </body>
 </html>

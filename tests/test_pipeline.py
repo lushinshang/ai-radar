@@ -300,7 +300,7 @@ class Pipeline(unittest.TestCase):
                 rows, parsed = fn(None)
                 self.assertEqual((kind, parsed, len(rows)), ("news", 3, 2))
                 self.assertEqual((rows[0]["source"], rows[0]["date"]), (name, "2026-12-13"))
-                self.assertEqual(rows[0]["title"], 'First line about AI "agents", long enough to be cut off because it keeps going w…')
+                self.assertEqual(rows[0]["title"], 'First line about AI "agents", long enough to be cut off because it keeps going…')
                 self.assertEqual(rows[1]["title"], "短貼文")
                 get.assert_called_with(url)
             rows, parsed = collect.bluesky("S", "u", days=1)

@@ -20,7 +20,7 @@ TPE = ZoneInfo("Asia/Taipei")
 HOME_DAYS = 14  # 首頁列出最近幾天；更早的到歷史查詢頁
 INCIDENTS = "AI Incident Database"  # 只做週彙整，不混進新聞清單
 
-GROUPS = (("official", "官方與研究"), ("papers", "論文"), ("media", "國際媒體"), ("tw", "臺灣媒體"), ("blog", "部落格與社群"), ("social", "社群"), ("open", "開源專案"), ("safety", "安全與治理"))
+GROUPS = (("official", "官方與研究"), ("papers", "論文"), ("media", "國際媒體"), ("tw", "臺灣媒體"), ("blog", "部落格與電子報"), ("social", "社群（X、Reddit）"), ("open", "開源專案"), ("safety", "安全與治理"))
 _TW, _GL = "臺灣", "國際"
 _RSS, _MAP, _WEB = "RSS／Atom", "網站地圖", "解析網頁"
 # 來源代號 -> (分類, 地區, 取得方式)。新增來源要登記這張表，測試會比對 collect.SOURCES
@@ -78,11 +78,41 @@ def md(date):
     return f"{int(date[5:7])}/{int(date[8:10])}"
 
 
+def group_of(r):
+    if r["source"] == INCIDENTS:
+        return "incidents"
+    return "social" if "handle" in r else info(r["source"])[0]
+
+
+def timeline_html(rows, today):
+    groups = (("today", "今天"), ("yesterday", "昨天"), ("earlier", "更早"))
+    yesterday = (today - dt.timedelta(days=1)).isoformat()
+    buckets = {key: [] for key, _ in groups}
+    for r in rows:
+        key = "today" if r["date"] == today.isoformat() else "yesterday" if r["date"] == yesterday else "earlier"
+        buckets[key].append(r)
+    return "".join(f'<section class="timeline" data-period="{key}"><h2>{label}</h2><div class="cards">'
+                   + "".join(map(card, buckets[key])) + '</div><button class="show-all" type="button" hidden></button></section>'
+                   for key, label in groups if buckets[key])
+
+
+def range_label(rows, today):
+    if rows:
+        earliest = min(dt.date.fromisoformat(r["date"]) for r in rows)
+        if (today - earliest).days < HOME_DAYS:
+            return earliest.strftime("%m/%d 起")
+    return f"近 {HOME_DAYS} 天"
+
+
 def card(r):
+    tag_keys = tags_of(r["title"])
+    labels = {key: label for key, label, _ in rules.TAGS}
+    badges = "".join(f'<span class="card-tag">{esc(labels[key])}</span>' for key in tag_keys[:2])
     return (f'<article class="card" data-d="{esc(r["date"])}" data-r="{"tw" if info(r["source"])[1] == _TW else "intl"}"'
-            f' data-t="{" ".join(tags_of(r["title"]))}">'
+            f' data-g="{group_of(r)}" data-t="{" ".join(tag_keys)}">'
             f'<p class="meta"><span class="src">{esc(r["source"])}</span><time datetime="{esc(r["date"])}">{md(r["date"])}</time></p>'
-            f'<a class="title" href="{esc(r["url"])}" target="_blank" rel="noopener noreferrer">{esc(r["title"])}</a></article>')
+            f'<a class="title" href="{esc(r["url"])}" target="_blank" rel="noopener noreferrer">{esc(r["title"])}<span class="ext" aria-hidden="true">↗</span></a>'
+            f'<div class="card-tags">{badges}</div></article>')
 
 
 def day_html(rows):
@@ -145,23 +175,18 @@ def incidents_html(rows):
 
 
 def tag_parts(rows):
-    """:target 篩選（不需 JS）用的錨點、chips、篩選列與 CSS。"""
-    anchors, chips, bars, css = [], [], [], []
+    """無 JavaScript 時以 :target 提供單一標籤篩選。"""
+    anchors, chips, css = [], [], []
     for key, label, _ in rules.TAGS:
         n = sum(key in tags_of(r["title"]) for r in rows)
         if not n:
             continue
-        sel = f"#tag-{key}:target ~"
         anchors.append(f'<span class="anchor" id="tag-{key}"></span>')
-        chips.append(f'<a class="chip" href="#tag-{key}">{label}<span class="n">{n}</span></a>')
-        bars.append(f'<p class="filterbar" id="bar-{key}">只看「{label}」<a href="#top">清除篩選</a></p>')
-        css.append(f'{sel} .page .chip[href="#tag-{key}"]{{background:var(--accent);border-color:var(--accent);color:#141413}}'
-                   f'{sel} .page .chip[href="#tag-{key}"] .n{{color:#141413}}'
-                   f'{sel} .page #bar-{key}{{display:flex}}'
-                   f'{sel} .page .card:not([data-t~="{key}"]){{display:none}}'
-                   f'{sel} .page main details:not(:has([data-t~="{key}"])){{display:none}}'
-                   f'html:not(.js) {sel} .page main details::details-content{{content-visibility:visible;display:block}}')
-    return "".join(anchors), "".join(chips), "".join(bars), "".join(css)
+        chips.append(f'<a class="chip" href="#tag-{key}" data-tag="{key}" aria-label="{label}，{n} 則"><span class="check" aria-hidden="true">✓</span>{label}<span class="n">{n}</span></a>')
+        css.append(f'html:not(.js) #tag-{key}:target ~ .page .card:not([data-t~="{key}"]){{display:none}}'
+                   f'html:not(.js) #tag-{key}:target ~ .page .chip[href="#tag-{key}"]{{border-color:var(--active);background:var(--pill)}}'
+                   f'html:not(.js) #tag-{key}:target ~ .page .timeline:not(:has(.card[data-t~="{key}"])){{display:none}}')
+    return "".join(anchors), "".join(chips), "".join(css)
 
 
 def schedule_times(workflow_text):
@@ -195,18 +220,6 @@ def source_rows(data_dir, rows):
     return out
 
 
-def usage_html(data_dir):
-    """說明頁的 Apify 用量；還沒查到過就不顯示。"""
-    try:
-        with open(os.path.join(data_dir, "status.json"), encoding="utf-8") as f:
-            u = json.load(f)["apify_x"]["usage"]
-        limit = f"／每月額度 US${float(u['limit']):.2f}" if isinstance(u.get("limit"), (int, float)) else ""
-        return (f"<h2>Apify 用量</h2><p>本期已用 US${float(u['used']):.3f}{limit}；目前累積上限 US${float(u['cap']):.2f}"
-                f"（週期開始起每天 US$0.16，超過就暫停抓取）。週期 {esc(u['start'])} 至 {esc(u['end'])}，查詢時間 {esc(u['at'])}（臺北）。"
-                "這是整個 Apify 帳號的合計，包含另一個專案的花費。</p>")
-    except (FileNotFoundError, KeyError, TypeError, ValueError):
-        return ""
-
 
 def read(*parts):
     with open(os.path.join(ROOT, *parts), encoding="utf-8") as f:
@@ -229,8 +242,7 @@ def main():
     since = (today - dt.timedelta(days=HOME_DAYS - 1)).isoformat()
     rows = load(a.data)
     home = [r for r in rows if since <= r["date"] <= today.isoformat()]
-    news = [r for r in home if r["source"] != INCIDENTS]
-    anchors, chips, bars, tag_css = tag_parts(home)
+    anchors, chips, tag_css = tag_parts(home)
     times = schedule_times(read(".github", "workflows", "update.yml"))
     repo = a.repo
     takedown = (f'內容有誤或需要下架，請<a href="https://github.com/{esc(repo)}/issues">開 GitHub issue</a>，7 天內處理。'
@@ -239,15 +251,17 @@ def main():
               "BUILT_ISO": now.isoformat(timespec="minutes"), "TAKEDOWN": takedown}
     pages = {
         "index.html": {
-            "TAG_CSS": tag_css, "ANCHORS": anchors, "CHIPS": chips, "FILTERBARS": bars,
+            "TAG_CSS": tag_css, "ANCHORS": anchors, "CHIPS": chips,
             "TOTAL": str(len(home)), "TODAY": str(sum(r["date"] == today.isoformat() for r in home)),
-            "SOURCES": str(len(collect.SOURCES)), "DAYS": str(HOME_DAYS),
-            "GROUPNAV": "".join(f'<a class="pill" href="#g-{k}">{v}</a>' for k, v in GROUPS),
-            "GROUPS": group_html(news), "INCIDENTS": incidents_html([r for r in home if r["source"] == INCIDENTS]),
+            "SOURCES": str(len(collect.SOURCES)), "RANGE": range_label(home, today),
+            "GROUPNAV": "".join(f'<button type="button" data-group="{k}" aria-pressed="false">{v}</button>' for k, v in (*GROUPS, ("incidents", "AI 事件週彙整"))),
+            "TIMELINE": timeline_html(home, today),
         },
-        "history.html": {},
+        "history.html": {
+            "GROUPNAV": "".join(f'<button type="button" data-group="{k}" aria-pressed="false">{v}</button>' for k, v in (*GROUPS, ("incidents", "AI 事件週彙整"))),
+            "SOURCE_MAP": json.dumps({name: [info(name)[0], "tw" if info(name)[1] == _TW else "intl"] for name in KEY_OF}, ensure_ascii=True).replace("<", "\\u003c"),
+        },
         "docs.html": {
-            "USAGE": usage_html(a.data),
             "TIMES": "、".join(times), "COUNT": str(len(collect.SOURCES)),
             "ROWS": "".join("<tr>" + "".join(f"<td>{esc(c)}</td>" for c in row) + "</tr>" for row in source_rows(a.data, rows)),
             "RULES": (f'<a href="https://github.com/{esc(repo)}/blob/main/rules.py">rules.py</a>' if repo else "rules.py"),

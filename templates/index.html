@@ -13,81 +13,145 @@
 </style>
 </head>
 <body>
+<a class="skip-link" href="#latest">跳到最新消息</a>
 <span class="anchor" id="top"></span>{{ANCHORS}}
 <div class="page">
 <header class="hero"><div class="wrap">
-  <h1>AI Radar</h1>
+  <div class="header-row"><h1>AI Radar</h1><nav aria-label="網站導覽"><a class="page-link" href="history.html">歷史查詢</a><a class="page-link" href="docs.html">網站說明</a></nav></div>
   <p class="lead">彙整公開的 AI 消息，只收日期、標題與原始連結。更新於 {{BUILT}}（臺北）。</p>
   <p class="alert" id="stale" role="status" hidden data-built="{{BUILT_ISO}}">超過 18 小時沒有更新，資料可能過時。</p>
-  <dl class="stats">
-    <div><dt>今日</dt><dd>{{TODAY}}</dd></div>
-    <div><dt>近 {{DAYS}} 天</dt><dd>{{TOTAL}}</dd></div>
-    <div><dt>來源</dt><dd>{{SOURCES}}</dd></div>
-  </dl>
-  <nav aria-label="分類">{{GROUPNAV}}<a class="page-link" href="history.html">歷史查詢</a><a class="page-link" href="docs.html">網站說明</a></nav>
-  <div class="chips" aria-label="標籤">{{CHIPS}}</div>
-  <div class="tools">
-    <input type="search" id="q" placeholder="搜尋標題或來源" aria-label="搜尋標題或來源">
-    <span class="seg"><button type="button" data-region="" aria-pressed="true">全部</button><button type="button" data-region="tw" aria-pressed="false">臺灣</button><button type="button" data-region="intl" aria-pressed="false">國際</button></span>
-    <button type="button" id="fold" aria-pressed="false">折疊同日同標題</button>
+  <div class="stats">
+    <button type="button" id="today" aria-pressed="false"><span>今日</span><strong>{{TODAY}}</strong></button>
+    <div><span>{{RANGE}}</span><strong>{{TOTAL}}</strong></div>
+    <div><span>來源</span><strong>{{SOURCES}}</strong></div>
   </div>
+  <nav class="seg categories" aria-label="分類"><button type="button" data-group="" aria-pressed="true">全部</button>{{GROUPNAV}}</nav>
+  <div class="chips" aria-label="標籤">{{CHIPS}}<noscript><a href="#top">清除標籤</a></noscript></div>
 </div></header>
+<div class="sticky-tools"><div class="wrap tools">
+    <div class="search-box"><input type="search" id="q" placeholder="搜尋標題或來源" aria-label="搜尋標題或來源"><button type="button" id="q-clear" aria-label="清除搜尋" hidden>×</button></div>
+    <div class="seg" role="group" aria-label="地區"><button type="button" data-region="" aria-pressed="true">全部</button><button type="button" data-region="tw" aria-pressed="false">臺灣</button><button type="button" data-region="intl" aria-pressed="false">國際</button></div>
+    <button type="button" id="fold" class="switch" role="switch" aria-checked="false"><span class="track" aria-hidden="true"><span></span></span>折疊同日同標題</button>
+  </div></div>
 <div class="wrap">
-  {{FILTERBARS}}
-  <p class="n" id="count" role="status"></p>
-  <main>{{GROUPS}}{{INCIDENTS}}</main>
-  <footer><p><a href="#top">回到目錄</a></p><p>標題與內容權利屬原出處。{{TAKEDOWN}}</p></footer>
+  <div class="result-bar"><p id="count" role="status"></p><div id="filters" aria-label="生效的篩選條件"></div></div>
+  <main id="latest" tabindex="-1"><h2 class="latest-heading">最新消息</h2>{{TIMELINE}}<div class="empty-card" id="empty" hidden><p>目前沒有符合條件的消息。</p><p>試試改搜英文或中文同義詞。</p><button type="button" id="clear">清除所有篩選</button></div><noscript><p>標籤可單選篩選；其他篩選功能需要 JavaScript。</p></noscript></main>
+  <footer><p><a href="#top">回到頁首</a></p><p>標題與內容權利屬原出處。{{TAKEDOWN}}</p></footer>
 </div>
 </div>
 <script>
 const $$ = s => [...document.querySelectorAll(s)];
 const q = document.getElementById('q'), fold = document.getElementById('fold'), count = document.getElementById('count');
-const cards = $$('.card');
-const norm = t => t.toLowerCase().replace(/臺/g, '台').replace(/\s+/g, ' ').trim(); // 台／臺視為同一字
-const was = new Map(); // 篩選前的收合狀態
-let region = '';
+const cards = $$('.card'), sections = $$('.timeline'), filters = document.getElementById('filters');
+const norm = t => t.toLowerCase().replace(/臺/g, '台').replace(/\s+/g, ' ').trim();
+let region = '', group = '', today = false, folding = false, tags = new Set();
+const expanded = new Set(), expandedSources = new Set();
+const sourceKey = c => JSON.stringify([c.dataset.d, c.querySelector(".src").textContent]);
+function syncURL() {
+  const url = new URL(location.href);
+  for (const key of ["period", "g", "tags", "r", "q", "fold"]) url.searchParams.delete(key);
+  if (today) url.searchParams.set("period", "today");
+  if (group) url.searchParams.set("g", group);
+  if (tags.size) url.searchParams.set("tags", [...tags].join(","));
+  if (region) url.searchParams.set("r", region);
+  if (q.value) url.searchParams.set("q", q.value);
+  if (folding) url.searchParams.set("fold", "1");
+  history.replaceState(history.state, "", url.pathname + url.search + (url.hash.startsWith("#tag-") ? "" : url.hash));
+}
+function restoreURL() {
+  const params = new URLSearchParams(location.search);
+  today = params.get("period") === "today";
+  group = $$(`[data-group]`).some(b => b.dataset.group === params.get("g")) ? params.get("g") : "";
+  region = ["tw", "intl"].includes(params.get("r")) ? params.get("r") : "";
+  const valid = new Set($$(`[data-tag]`).map(a => a.dataset.tag));
+  tags = new Set((params.get("tags") || "").split(",").filter(t => valid.has(t)));
+  q.value = params.get("q") || "";
+  folding = params.get("fold") === "1";
+  expanded.clear(); expandedSources.clear();
+}
 function apply() {
-  const word = norm(q.value), tag = location.hash.startsWith('#tag-') ? location.hash.slice(5) : '';
-  const folding = fold.getAttribute('aria-pressed') === 'true', seen = new Map();
+  const word = norm(q.value), seen = new Map();
   let shown = 0;
-  for (const c of cards) {
-    c.querySelector('.more')?.remove();
-    let ok = (!region || c.dataset.r === region) && (!word || norm(c.textContent).includes(word));
-    c.hidden = !ok;
-    if (!ok || (tag && !c.dataset.t.split(' ').includes(tag))) continue;
-    if (folding) {
-      const key = c.dataset.d + '\n' + norm(c.querySelector('.title').textContent);
-      const first = seen.get(key);
-      if (first) { c.hidden = true; first.extra += 1; continue; }
-      seen.set(key, {card: c, extra: 0});
+  for (const section of sections) {
+    const matches = [], sources = new Map();
+    section.querySelectorAll('.source-more').forEach(b => b.remove());
+    for (const c of section.querySelectorAll('.card')) {
+      c.querySelector('.more')?.remove();
+      let ok = (!today || section.dataset.period === 'today') && (!group || c.dataset.g === group) && (!region || c.dataset.r === region) && (!word || norm(c.textContent).includes(word)) && [...tags].every(t => c.dataset.t.split(' ').includes(t));
+      if (ok && folding) {
+        const key = c.dataset.d + '\n' + norm(c.querySelector('.title').textContent);
+        const first = seen.get(key);
+        if (first) { first.extra++; ok = false; }
+        else seen.set(key, {card: c, extra: 0});
+      }
+      c.hidden = true;
+      if (ok) {
+        matches.push(c);
+        const key = sourceKey(c);
+        if (!sources.has(key)) sources.set(key, []);
+        sources.get(key).push(c);
+      }
     }
-    shown += 1;
+    shown += matches.length;
+    let eligible = 0;
+    for (const c of matches) {
+      const sourceCards = sources.get(sourceKey(c));
+      if (sourceCards.indexOf(c) >= 3 && !expandedSources.has(sourceKey(c))) continue;
+      eligible++;
+      c.hidden = eligible > 5 && !expanded.has(section);
+    }
+    for (const [key, sourceCards] of sources) {
+      if (sourceCards.length <= 3 || expandedSources.has(key) || sourceCards[2].hidden) continue;
+      const button = document.createElement('button');
+      button.type = 'button'; button.className = 'source-more';
+      button.textContent = `${sourceCards[0].querySelector('.src').textContent} 還有 ${sourceCards.length - 3} 則`;
+      button.onclick = () => { expandedSources.add(key); expanded.add(section); apply(); };
+      sourceCards[2].after(button);
+    }
+    section.hidden = !matches.length;
+    const more = section.querySelector('.show-all');
+    more.hidden = eligible <= 5 || expanded.has(section);
+    more.textContent = `看全部 ${matches.length} 則`;
   }
   for (const {card, extra} of seen.values()) if (extra) {
     const p = document.createElement('p'); p.className = 'more'; p.textContent = `另有 ${extra} 則同標題`; card.append(p);
   }
-  const filtering = Boolean(word || region || tag);
-  for (const d of $$('main details')) {
-    const n = [...d.querySelectorAll('.card')].filter(c => !c.hidden && (!tag || c.dataset.t.split(' ').includes(tag))).length;
-    d.querySelector(':scope > summary .n').textContent = n;
-    d.hidden = !n;
-    if (filtering) { if (!was.has(d)) was.set(d, d.open); d.open = true; }
-    else if (was.has(d)) { d.open = was.get(d); was.delete(d); }
+  count.textContent = `符合 ${shown} 則`;
+  document.getElementById('empty').hidden = shown !== 0;
+  filters.replaceChildren();
+  function add(label, remove) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'filter-token';
+    b.textContent = label + ' ×'; b.setAttribute('aria-label', `移除篩選：${label}`);
+    b.onclick = () => { remove(); changed(); }; filters.append(b);
   }
-  count.textContent = filtering || folding ? `符合 ${shown} 則` : '';
+  if (today) add('今日', () => today = false);
+  if (group) add(document.querySelector(`[data-group="${group}"]`).textContent, () => group = '');
+  for (const tag of tags) add(document.querySelector(`[data-tag="${tag}"]`).getAttribute('aria-label').split('，')[0], () => tags.delete(tag));
+  if (region) add(document.querySelector(`[data-region="${region}"]`).textContent, () => region = '');
+  if (word) add(`搜尋：${q.value}`, () => q.value = '');
+  if (folding) add('折疊同日同標題', () => folding = false);
+  document.getElementById('q-clear').hidden = !q.value;
+  syncURL();
+  document.getElementById('today').setAttribute('aria-pressed', today);
+  fold.setAttribute('aria-checked', folding);
+  for (const b of $$('[data-group]')) b.setAttribute('aria-pressed', b.dataset.group === group);
+  for (const b of $$('[data-region]')) b.setAttribute('aria-pressed', b.dataset.region === region);
+  for (const a of $$('[data-tag]')) a.setAttribute('aria-pressed', tags.has(a.dataset.tag));
 }
-q.addEventListener('input', apply);
-addEventListener('hashchange', () => {
-  apply();
-  if (location.hash.startsWith('#g-')) document.querySelector(location.hash)?.setAttribute('open', '');
-});
-fold.onclick = () => { fold.setAttribute('aria-pressed', fold.getAttribute('aria-pressed') !== 'true'); apply(); };
-for (const b of $$('[data-region]')) b.onclick = () => {
-  region = b.dataset.region;
-  for (const x of $$('[data-region]')) x.setAttribute('aria-pressed', x === b);
-  apply();
-};
-if (location.hash) apply();
+function changed() { expanded.clear(); expandedSources.clear(); apply(); }
+document.getElementById("q-clear").onclick = () => { q.value = ""; changed(); q.focus(); };
+q.addEventListener('input', changed);
+document.getElementById('today').onclick = () => { today = !today; changed(); };
+fold.onclick = () => { folding = !folding; changed(); };
+for (const b of $$('[data-region]')) b.onclick = () => { region = b.dataset.region; changed(); };
+for (const b of $$('[data-group]')) b.onclick = () => { group = b.dataset.group; changed(); };
+for (const a of $$('[data-tag]')) { a.setAttribute('role', 'button'); a.onclick = e => { e.preventDefault(); tags.has(a.dataset.tag) ? tags.delete(a.dataset.tag) : tags.add(a.dataset.tag); changed(); }; a.onkeydown = e => { if (e.key === ' ') { e.preventDefault(); a.click(); } }; }
+for (const section of sections) section.querySelector('.show-all').onclick = () => { expanded.add(section); apply(); };
+document.getElementById('clear').onclick = () => { today = false; group = ''; region = ''; folding = false; tags.clear(); q.value = ''; changed(); };
+restoreURL();
+if (!location.search && location.hash.startsWith('#tag-') && document.querySelector(`[data-tag="${CSS.escape(location.hash.slice(5))}"]`)) tags.add(location.hash.slice(5));
+apply();
+window.addEventListener('popstate', () => { restoreURL(); apply(); });
 const stale = document.getElementById('stale');
 stale.hidden = Date.now() - Date.parse(stale.dataset.built) < 18 * 3600e3;
 </script>

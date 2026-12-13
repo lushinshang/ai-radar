@@ -73,12 +73,28 @@ def clean(s):
     return " ".join(html.unescape(re.sub(r"<!\[CDATA\[|\]\]>|<[^>]+>", "", s)).split())
 
 
+def social_title(text, limit=80):
+    text = " ".join(re.sub(r"https?://t\.co/[^\s]+", "", text, flags=re.I).split())
+    if len(text) <= limit:
+        return text
+    cut = text[:limit]
+    if re.match(r"[A-Za-z0-9_]", text[limit]) and re.search(r"[A-Za-z0-9_]$", cut):
+        boundary = cut.rfind(" ")
+        if boundary > 0:
+            cut = cut[:boundary]
+    return cut.rstrip() + "…"
+
+
 def tag(block, name):
     m = re.search(rf"<{name}(?:\s[^>]*)?>(.*?)</{name}>", block, re.S)  # 標籤名要完整：p 不能命中 <path>
     return clean(m.group(1)) if m else ""
 
 
 def rec(source, date, title, url, **extra):
+    original = url
+    url = rules.clean_url(url)
+    if extra.get("id") == original:
+        extra["id"] = url
     return {"id": extra.pop("id", url), "date": date, "source": source, "title": title, "url": url, **extra}
 
 
@@ -213,7 +229,7 @@ def sitemap(source, url):
         if u and t and d:
             valid += 1
             # 晶片與股價新聞常只提輝達或算力，不算 AI 消息
-            if rules.AI.search(rules.CHIP.sub("", t)):
+            if rules.AI.search(rules.CHIP.sub("", t)) and rules.relevant(t):
                 out.append(rec(source, d, t, u))
     if valid < len(blocks) / 2:  # 欄位改名時會整批讀不到，要算失敗而不是「0 筆」
         raise ValueError(f"sitemap 格式可能改了：{len(blocks)} 項只讀得到 {valid} 項")
@@ -270,7 +286,7 @@ def feed(source, url, keep=None, days=14):
     since = (dt.datetime.now(TPE).date() - dt.timedelta(days=days)).isoformat()
     out = {}
     for _, u, t, d in rows:
-        if d >= since and (keep is None or keep.search(t)):
+        if d >= since and (keep is None or (keep.search(t) and (keep is not rules.AI or rules.relevant(t)))):
             out[u] = rec(source, d, t, u)
     return list(out.values()), total
 
@@ -289,7 +305,9 @@ def bluesky(source, url, days=14):
         t = tag(it, "description")
         described += bool(t)
         if t and d >= since:
-            out[u] = rec(source, d, t[:80] + ("…" if len(t) > 80 else ""), u)
+            title = social_title(t)
+            if title:
+                out[u] = rec(source, d, title, u)
     if valid < len(items) / 2 or not described:
         raise ValueError(f"RSS 格式可能改了：{len(items)} 項只讀得到 {valid} 項")
     return list(out.values()), len(items)
@@ -342,13 +360,15 @@ def osint(source_id, now=None):
             handle = handles[metadata["handle"].lower()]
             source = f"X（@{handle}）"
             handle = "@" + handle
-            title = " ".join(title.split())
-            title = title[:80] + ("…" if len(title) > 80 else "")
+            title = social_title(title)
         else:
             source, subreddit = item.get("source_name"), metadata.get("subreddit")
             if not isinstance(source, str) or not source.strip() or not isinstance(subreddit, str) or not subreddit.strip():
                 continue
             handle = "r/" + subreddit
+            title = social_title(title)
+        if not title:
+            continue
         valid += 1
         out.append(rec(source, date, title, url, handle=handle))
     if not items or valid < len(items) / 2:
@@ -438,8 +458,9 @@ def apify_x(_):
                         continue
                 except (ValueError, TypeError, AttributeError):
                     continue
-                title = " ".join(title.split())
-                title = title[:80] + ("…" if len(title) > 80 else "")
+                title = social_title(title)
+                if not title:
+                    continue
                 account_rows.append(rec(f"X（@{handle}）", date, title, url, handle="@" + handle))
             print(f"[apify_x] @{handle} 回傳 {len(items)} 項，可用 {len(account_rows)} 則", flush=True)
             if len(account_rows) < real / 2:

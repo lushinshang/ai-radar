@@ -23,7 +23,6 @@
   <p>排定每天臺北時間 {{TIMES}} 前更新（約提早 20 分鐘觸發，另有 GitHub 排程保底），不保證準時。超過 18 小時沒有更新時首頁會顯示警示。本頁產生於 {{BUILT}}。</p>
   <h2>收錄來源（{{COUNT}}）</h2>
   <div class="scroll"><table><thead><tr><th>來源</th><th>分類</th><th>地區</th><th>取得方式</th><th>狀態</th><th>最後成功</th><th>最新一則</th></tr></thead><tbody>{{ROWS}}</tbody></table></div>
-  {{USAGE}}
   <h2>收錄規則</h2>
   <ul>
     <li>AI 專門的來源整個收；綜合性來源只收標題命中 AI 關鍵字者。</li>
@@ -32,7 +31,7 @@
     <li>RSS／Atom 來源每次只取近 14 天；Simon Willison 只收長文。</li>
     <li>Hugging Face Daily Papers 只收票數 10 以上；GitHub Trending 只收 AI 相關並排除成人內容，日期為首次收到日。</li>
     <li>YouTube 只收 6 天內的影片，日期由相對時間換算；Bluesky 以貼文前 80 字當標題。</li>
-    <li>社群貼文：X 存本文前 80 字，Reddit 用原標題；轉推收在該帳號底下。Apify 抓的三個帳號只收英文、不含回覆。</li>
+    <li>社群貼文：X 存本文前 80 字，Reddit 用原標題。Apify 抓的三個帳號只收英文、不含回覆。</li>
     <li>部分來源會擋自動程式的主機位址而顯示「本次失敗」，本站不繞過，沿用舊資料。</li>
     <li>同一件事的多則報導不合併；首頁可選擇折疊同日同標題。</li>
     <li>標籤與分類只依標題用字與來源，不代表對內容的判斷。</li>

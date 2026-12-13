@@ -47,42 +47,45 @@ class Build(unittest.TestCase):
         self.assertEqual(build.info("UK AI Security Institute"), ("safety", "國際", "解析網頁"))
         self.assertEqual(build.info("李宏毅（YouTube）"), ("blog", "臺灣", "解析網頁"))
         self.assertEqual(build.info("陳縕儂（YouTube）"), ("blog", "臺灣", "解析網頁"))
-        self.assertEqual(build.GROUPS[build.GROUPS.index(("blog", "部落格與社群")) + 1], ("social", "社群"))
+        self.assertEqual(build.GROUPS[build.GROUPS.index(("blog", "部落格與電子報")) + 1], ("social", "社群（X、Reddit）"))
 
     def test_social_registration(self):
         for handle in collect.X_HANDLES:
             self.assertEqual(build.KEY_OF[f"X（@{handle}）"], "osint_x")
         for subreddit in ("LocalLLaMA", "MachineLearning"):
             self.assertEqual(build.KEY_OF[f"Reddit r/{subreddit}"], "osint_reddit")
-        self.assertIn('href="#g-social"', built([])("index.html"))
+        self.assertIn('data-group="social"', built([])("index.html"))
         with tempfile.TemporaryDirectory() as d:
             os.mkdir(os.path.join(d, "social"))
             with open(os.path.join(d, "social", "2026-12.jsonl"), "w", encoding="utf-8") as f:
                 f.write(json.dumps(NEWS) + "\n")
             self.assertEqual(build.load(d), [NEWS])
 
-    def test_social_is_grouped_by_person_with_retweets_folded(self):
-        older = (build.dt.date.fromisoformat(TODAY) - build.dt.timedelta(days=1)).isoformat()
-        x = {"kind": "social", "source": "X（@karpathy）", "handle": "@karpathy"}
-        page = built([{**x, "title": "ZZOLD", "date": older}, {**x, "title": "RT @a: ZZRT"}, {**x, "title": "ZZNEW"},
-                      {"kind": "social", "source": "Reddit r/NewSub", "handle": "r/NewSub", "title": "RT @b: ZZONLYRT"},
-                      {"title": "ZZNEWS", "source": "OpenAI"}])
-        index = page("index.html")
-        social = index.split('id="g-social"')[1].split("</main>")[0]
-        self.assertNotIn("ZZNEWS", social)
-        karpathy = social.split("<span>@karpathy</span>")[1].split("<span>r/NewSub</span>")[0]
-        self.assertTrue(karpathy.startswith('<span class="n">3</span>'))
-        own, rts = karpathy.split("<span>轉推</span>")
-        self.assertLess(own.index("ZZNEW"), own.index("ZZOLD"))
-        self.assertNotIn("ZZRT", own)
-        self.assertIn("ZZRT", rts)
-        self.assertIn('<span>r/NewSub</span><span class="n">1</span></summary><details class="day">', social)
-        self.assertNotIn(" open", social.split("<article")[0])
-        self.assertIn(f"<span>{build.md(TODAY)}</span>", index.split('id="g-official"')[1].split('id="g-social"')[0])
-        # apply() 會更新每個 summary 的 .n，少一個就整段 JS 中斷
-        summaries = build.re.findall(r"<summary>.*?</summary>", index)
-        self.assertTrue(summaries and all('class="n"' in s for s in summaries))
-        self.assertIn("'social'", page("history.html"))
+    def test_timeline_groups_and_social_classification(self):
+        yesterday = (build.dt.date.fromisoformat(TODAY) - build.dt.timedelta(days=1)).isoformat()
+        page = built([{"kind": "social", "source": "Reddit r/NewSub", "handle": "r/NewSub", "title": "ZZSOCIAL"},
+                      {"title": "ZZOLD", "date": yesterday, "source": "OpenAI"}])("index.html")
+        self.assertIn('data-period="today"', page)
+        self.assertIn('data-period="yesterday"', page)
+        self.assertNotIn('data-period="earlier"', page)
+        self.assertIn('data-g="social"', page)
+        self.assertNotIn('<details class="group"', page)
+        for key, label in (*build.GROUPS, ("incidents", "AI 事件週彙整")):
+            self.assertIn(f'data-group="{key}" aria-pressed="false">{label}', page)
+
+    def test_card_badges_and_external_link(self):
+        card = build.card({**NEWS, "date": TODAY, "title": "Claude Agent security 開源"})
+        self.assertIn('<div class="card-tags"><span class="card-tag">模型</span><span class="card-tag">Agent</span></div>', card)
+        self.assertIn('data-t="model agent security open"', card)
+        self.assertIn('<span class="ext" aria-hidden="true">↗</span>', card)
+        self.assertNotIn('<span class="card-tag">資安與安全</span>', card)
+        self.assertIn('<div class="card-tags"></div>', build.card({**NEWS, "date": TODAY, "title": "普通標題"}))
+
+    def test_date_range_label(self):
+        today = build.dt.date.fromisoformat(TODAY)
+        self.assertEqual(build.range_label([{"date": TODAY}], today), today.strftime("%m/%d 起"))
+        older = (today - build.dt.timedelta(days=14)).isoformat()
+        self.assertEqual(build.range_label([{"date": older}], today), "近 14 天")
 
     def test_schedule_times_from_cron(self):
         self.assertEqual(build.schedule_times("- cron: '0 23 * * *' # x\n- cron: '30 3 * * *'"), ["07:00", "11:30"])
@@ -90,27 +93,35 @@ class Build(unittest.TestCase):
 
     def test_empty_data_builds_all_pages(self):
         page = built([])
-        self.assertIn("目前沒有資料", page("index.html"))
+        self.assertIn("目前沒有符合條件的消息", page("index.html"))
         self.assertIn("07:00、11:00、15:00、19:00", page("docs.html"))
         self.assertIn('href="https://github.com/a/b/issues"', page("docs.html"))
         for name in ("index.html", "history.html", "docs.html"):
             self.assertNotIn("{{", page(name), name)
             self.assertIsNone(rules.LEAK.search(page(name)), name)
 
+    def test_history_controls_and_source_classification(self):
+        page = built([])("history.html")
+        for fragment in ('href="#results"', 'id="skeleton"', 'prefers-reduced-motion:reduce',
+                         'data-group="social"', 'data-region="tw"', 'id="q-clear"',
+                         'id="clear"', 'new URLSearchParams', '"OpenAI": ["official", "intl"]',
+                         '"iThome": ["tw", "tw"]', "'news', 'papers', 'social'", "a.title:visited"):
+            self.assertIn(fragment, page)
+
     def test_title_is_escaped_and_not_expanded(self):
         page = built([{"title": 'AI <img src=x onerror=alert(1)> {{BUILT}} "q"'}])("index.html")
         self.assertNotIn("<img", page)
         self.assertIn("{{BUILT}}", page)
 
-    def test_incidents_are_weekly_and_tags_filter_without_js(self):
+    def test_incidents_and_tags_filter_without_js(self):
         page = built([{"title": "ZZINCIDENT", "source": build.INCIDENTS}, {"title": "ZZNEWS 開源 Agent", "source": "OpenAI"}])("index.html")
-        news, weekly = page.split('id="g-incidents"')
-        self.assertIn("ZZNEWS", news)
-        self.assertNotIn("ZZINCIDENT", news)
-        self.assertIn("ZZINCIDENT", weekly)
+        self.assertIn('data-g="incidents"', page)
+        self.assertIn('data-g="official"', page)
         self.assertIn('#tag-agent:target ~ .page .card:not([data-t~="agent"])', page)
         self.assertIn('id="tag-open"', page)
-        self.assertNotIn('id="tag-chip"', page)
+        self.assertIn('role="switch" aria-checked="false"', page)
+        self.assertIn('id="clear"', page)
+        self.assertNotIn("Apify 用量", built([])("docs.html"))
 
 
 if __name__ == "__main__":

@@ -39,7 +39,7 @@ class Parsers(unittest.TestCase):
         self.assertEqual({r["handle"] for r in rows}, {"@karpathy", "@hwchase17", "@AndrewYNg", "@soumithchintala", "@DrJimFan"})
         self.assertTrue(any(r["title"].startswith("RT @someone:") for r in rows))
         title = " ".join(data["items"][0]["summary"]["original"].split())
-        self.assertEqual(rows[0]["title"], title[:80] + "…")
+        self.assertEqual(rows[0]["title"], collect.social_title(title))
         self.assertEqual(rows[0]["id"], rows[0]["url"])
         self.assertEqual(rows[2]["source"], "X（@AndrewYNg）")
         self.assertTrue(any(r["date"] < "2026-12-01" for r in rows))
@@ -102,7 +102,7 @@ class Parsers(unittest.TestCase):
             self.assertEqual(len(rows), 2)
             self.assertEqual(rows[0]["date"], "2026-12-13")
             self.assertEqual(rows[0]["id"], "https://x.com/thsottiaux/status/123")
-            self.assertEqual(len(rows[0]["title"]), 81)
+            self.assertEqual(rows[0]["title"], "測試…")
             self.assertNotIn("secret_token", output.getvalue())
             for url, kwargs in calls:
                 self.assertNotIn("secret_token", url)
@@ -150,7 +150,7 @@ class Parsers(unittest.TestCase):
                 collect.apify_x(None)
         self.assertEqual(collect.feed_date("Sat Dec 12 02:26:32 +0000 2026"), "2026-12-12")
 
-    def test_apify_usage_reaches_status_page(self):
+    def test_apify_usage_remains_in_status(self):
         limits = json.dumps({"data": {"current": {"monthlyUsageUsd": 9.5}, "limits": {"maxMonthlyUsageUsd": 5},
                              "monthlyUsageCycle": {"startAt": dt.datetime.now(dt.timezone.utc).date().isoformat(), "endAt": "2027-01-10T00:00:00Z"}}})
         with tempfile.TemporaryDirectory() as d, patch.object(collect, "APIFY_DATA", d), patch.dict(os.environ, {"APIFY_TOKEN": "secret_token"}), contextlib.redirect_stdout(io.StringIO()):
@@ -159,12 +159,11 @@ class Parsers(unittest.TestCase):
                 collect.main()  # 超過預算也要記下用量
             with patch.object(export, "DATA", data):
                 export.update_status(incoming)
-            page = build.usage_html(data)
-            self.assertIn("US$9.500／每月額度 US$5.00", page)
-            self.assertIn("2027-01-10", page)
-            self.assertNotIn("secret_token", page)
+            with open(os.path.join(data, "status.json"), encoding="utf-8") as f:
+                status = json.load(f)
+            self.assertEqual(status["apify_x"]["usage"]["used"], 9.5)
+            self.assertNotIn("secret_token", json.dumps(status))
             self.assertEqual(check.check(data), [])
-            self.assertEqual(build.usage_html(incoming + "x"), "")
 
     def test_apify_mostly_unreadable_account_fails(self):
         limits = json.dumps({"data": {"current": {"monthlyUsageUsd": 0}, "monthlyUsageCycle": {"startAt": dt.datetime.now(dt.timezone.utc).date().isoformat()}}})

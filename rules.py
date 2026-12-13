@@ -1,5 +1,6 @@
 """公開的挑選規則（關鍵字）。只用來決定「列不列」。"""
 import re
+import urllib.parse
 
 # AI 主題（列不列、標哪個主題的依據；不研判內容）。AI 兩字前後不能是英文字母，避免 Gmail、said 之類誤判
 _AI_EN = ["ChatGPT", "OpenAI", "Anthropic", "Claude", "Gemini", "Copilot", "DeepSeek", "Grok", "Llama",
@@ -14,6 +15,22 @@ ADULT = re.compile(r"(?<![A-Za-z])(?:nsfw|porn\w*|hentai|xxx|adult[\s_-]+content
 
 # 中央社：拿掉這些詞之後仍命中 AI 才收
 CHIP = re.compile(r"輝達|算力|NVIDIA", re.I)
+
+# 天文新聞中的 Gemini（雙子座）等字詞可能撞到產品名稱。
+OFFTOPIC = re.compile(r"太陽黑子|太阳黑子|日冕物質拋射|日冕物质抛射|太陽閃焰|太阳耀斑|磁能(?:噴發|爆發|释放|釋放)|sunspots?|solar flares?", re.I)
+EXPLICIT_AI = re.compile(r"人工智慧|人工智能|機器學習|机器学习|語言模型|语言模型|(?<![A-Za-z])(?:AI|AGI|LLM|GPT)(?![A-Za-z])|artificial intelligence|machine learning", re.I)
+
+
+def relevant(title):
+    return not OFFTOPIC.search(title) or bool(EXPLICIT_AI.search(title))
+
+
+def clean_url(url):
+    """只移除追蹤參數，保留其餘查詢字串的原始編碼與順序。"""
+    parts = urllib.parse.urlsplit(url)
+    query = "&".join(p for p in parts.query.split("&")
+                     if p and not urllib.parse.unquote_plus(p.split("=", 1)[0]).lower().startswith("utm_"))
+    return urllib.parse.urlunsplit(parts._replace(query=query))
 
 # 首頁標籤：只看標題用字，不研判內容。(代號, 顯示名稱, 規則)
 TAGS = tuple((k, n, re.compile(p, re.I)) for k, n, p in (
