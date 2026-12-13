@@ -10,6 +10,8 @@ AI = re.compile(
     r"人工智慧|生成式|大型語言模型|大模型|語言模型|多模態|神經網路|機器學習|深度學習|深偽|AI 代理|代理式|提示詞|越獄|微調|輝達|算力|"
     r"(?<![A-Za-z])(?:(?-i:AI|AGI|GPT|LLM|RAG|MCP)|" + "|".join(_AI_EN) + r")s?(?![A-Za-z])", re.I)  # 縮寫要全大寫，避免 Ai Weiwei、rag doll
 
+ADULT = re.compile(r"(?<![A-Za-z])(?:nsfw|porn\w*|hentai|xxx|adult[\s_-]+content|nude|nudify\w*|undress\w*)(?![A-Za-z])|色情|成人內容|成人内容", re.I)
+
 # 中央社：拿掉這些詞之後仍命中 AI 才收
 CHIP = re.compile(r"輝達|算力|NVIDIA", re.I)
 

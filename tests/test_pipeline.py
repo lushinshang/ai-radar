@@ -261,6 +261,29 @@ class Pipeline(unittest.TestCase):
             with self.assertRaises(ValueError):
                 collect.bluesky("S", "u")
 
+    def test_github_trending(self):
+        fixture = read(os.path.join(ROOT, "tests", "fixtures", "gh_trending.html"))
+        with patch.object(collect, "get", return_value=fixture) as get:
+            kind, fn = collect.SOURCES["ghtrending"]
+            rows, parsed = fn(None)
+        get.assert_called_once_with("https://github.com/trending")
+        self.assertEqual((kind, parsed), ("news", 4))
+        self.assertEqual([r["title"] for r in rows], ["acme/agent-kit", "acme/LLM-bench"])
+        for row in rows:
+            self.assertEqual(set(row), {"id", "date", "source", "title", "url"})
+            self.assertEqual(row["url"], "https://github.com/" + row["title"])
+            self.assertEqual(row["source"], "GitHub Trending")
+            self.assertEqual(row["date"], dt.datetime.now(collect.TPE).date().isoformat())
+        with patch.object(collect, "get", return_value="<html></html>"):
+            with self.assertRaises(ValueError):
+                fn(None)
+
+    def test_adult_rule_boundaries(self):
+        for text in ("NSFW", "pornography", "HENTAI", "xxx", "adult content", "nude", "nudify", "undress", "色情", "成人內容"):
+            self.assertTrue(rules.ADULT.search(text), text)
+        for text in ("denude", "nudely", "adult education", "classical", "textbook"):
+            self.assertFalse(rules.ADULT.search(text), text)
+
     def test_gzip_body_is_decoded_even_if_not_requested(self):
         self.assertEqual(collect.decode(gzip.compress("<item>中文</item>".encode())), "<item>中文</item>")
         self.assertEqual(collect.decode("\ufeff<a>x</a>".encode()), "<a>x</a>")

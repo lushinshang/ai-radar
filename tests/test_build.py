@@ -43,6 +43,8 @@ class Build(unittest.TestCase):
     def test_every_source_is_registered(self):
         self.assertEqual(set(collect.SOURCES), set(build.SOURCE_INFO))
         self.assertEqual(set(collect.SOURCES), set(build.NAMES))
+        self.assertEqual(build.info("GitHub Trending"), ("open", "國際", "解析網頁"))
+        self.assertEqual(build.GROUPS[build.GROUPS.index(("blog", "部落格與社群")) + 1], ("open", "開源專案"))
 
     def test_schedule_times_from_cron(self):
         self.assertEqual(build.schedule_times("- cron: '0 23 * * *' # x\n- cron: '30 3 * * *'"), ["07:00", "11:30"])

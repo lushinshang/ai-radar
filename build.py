@@ -20,7 +20,7 @@ TPE = ZoneInfo("Asia/Taipei")
 HOME_DAYS = 14  # 首頁列出最近幾天；更早的到歷史查詢頁
 INCIDENTS = "AI Incident Database"  # 只做週彙整，不混進新聞清單
 
-GROUPS = (("official", "官方與研究"), ("papers", "論文"), ("media", "國際媒體"), ("tw", "臺灣媒體"), ("blog", "部落格與社群"), ("safety", "安全與治理"))
+GROUPS = (("official", "官方與研究"), ("papers", "論文"), ("media", "國際媒體"), ("tw", "臺灣媒體"), ("blog", "部落格與社群"), ("open", "開源專案"), ("safety", "安全與治理"))
 _TW, _GL = "臺灣", "國際"
 _RSS, _MAP, _WEB = "RSS／Atom", "網站地圖", "解析網頁"
 # 來源代號 -> (分類, 地區, 取得方式)。新增來源要登記這張表，測試會比對 collect.SOURCES
@@ -34,13 +34,14 @@ SOURCE_INFO = {
     **{k: ("blog", _GL, _RSS) for k in ("simonw", "karpathy", "raschka", "interconnects", "lilian", "hamel", "eugeneyan",
                                         "latentspace", "mollick", "dwarkesh", "importai", "marcus", "zvi", "aihero", "hn", "bsky_mollick", "bsky_mitchell")},
     "ihower": ("blog", _TW, _RSS), "israynot": ("blog", _TW, _RSS), "bsky_audreyt": ("blog", _TW, _RSS),
+    "ghtrending": ("open", _GL, _WEB),
     **{k: ("safety", _GL, _RSS) for k in ("cais", "embracethered", "thn", "unit42", "nist", "owasp_genai", "alignment", "aiid")},
     "trendtw": ("safety", _TW, _RSS),
 }
 NAMES = {key: name for key, name, _, _ in collect.FEEDS}
 NAMES.update({key: name for key, name, _ in collect.BLUESKY})
 NAMES.update({"openai_dev": "OpenAI Developers", "anthropic": "Anthropic", "technews": "科技新報", "ithome": "iThome",
-              "isec": "資安人", "cna": "中央社", "hfpapers": "HF Daily Papers"})
+              "isec": "資安人", "cna": "中央社", "hfpapers": "HF Daily Papers", "ghtrending": "GitHub Trending"})
 ALIASES = {"科技新報 AI": "technews"}  # 同一個收集器產出的另一個顯示名稱
 KEY_OF = {**{name: key for key, name in NAMES.items()}, **ALIASES}
 

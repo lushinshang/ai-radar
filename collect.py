@@ -251,6 +251,26 @@ def technews(_):
     return list({r["id"]: r for r in a + b}.values()), n1 + n2  # 同一篇兩邊都有時以 AI 分類為準
 
 
+def ghtrending(_):
+    items = re.findall(r'<article\b[^>]*\bclass=["\'][^"\']*\bBox-row\b[^"\']*["\'][^>]*>.*?</article>',
+                       get("https://github.com/trending"), re.S)
+    if not items:
+        raise ValueError("Trending 沒有任何 repo")
+    today = dt.datetime.now(TPE).date().isoformat()
+    out = []
+    for item in items:
+        heading = re.search(r"<h2\b[^>]*>(.*?)</h2>", item, re.S)
+        link = re.search(r'<a\b[^>]*\bhref=["\'](/[^/"\']+/[^/"\']+?)/?["\']', heading[1]) if heading else None
+        if not link:
+            continue
+        title = html.unescape(link[1]).lstrip("/")
+        description = tag(item, "p")
+        if rules.AI.search(re.sub(r"[-_/]", " ", title) + " " + description) and not rules.ADULT.search(title + " " + description):
+            url = "https://github.com/" + title
+            out.append(rec("GitHub Trending", today, title, url))
+    return out, len(items)
+
+
 def hfpapers(_):
     today = dt.datetime.now(TPE).date()
     out, parsed = [], 0
@@ -361,6 +381,7 @@ BLUESKY = (
 SOURCES = {key: ("news", rss(name, url, general)) for key, name, url, general in FEEDS}
 SOURCES.update({key: ("news", lambda a, name=name, url=url: bluesky(name, url)) for key, name, url in BLUESKY})
 SOURCES.update({
+    "ghtrending": ("news", ghtrending),
     "hfpapers": ("papers", hfpapers),
     "openai_dev": ("news", openai_dev),
     "anthropic": ("news", anthropic),
