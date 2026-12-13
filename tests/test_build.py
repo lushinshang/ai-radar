@@ -44,6 +44,9 @@ class Build(unittest.TestCase):
         self.assertEqual(set(collect.SOURCES), set(build.SOURCE_INFO))
         self.assertEqual(set(collect.SOURCES), set(build.NAMES))
         self.assertEqual(build.info("GitHub Trending"), ("open", "國際", "解析網頁"))
+        self.assertEqual(build.info("UK AI Security Institute"), ("safety", "國際", "解析網頁"))
+        self.assertEqual(build.info("李宏毅（YouTube）"), ("blog", "臺灣", "解析網頁"))
+        self.assertEqual(build.info("陳縕儂（YouTube）"), ("blog", "臺灣", "解析網頁"))
         self.assertEqual(build.GROUPS[build.GROUPS.index(("blog", "部落格與社群")) + 1], ("open", "開源專案"))
 
     def test_schedule_times_from_cron(self):
