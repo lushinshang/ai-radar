@@ -52,7 +52,11 @@ def get(url, data=None, headers=None, tries=2, timeout=TIMEOUT):
             time.sleep(wait)
         _last[0] = time.time()
         try:
-            req = urllib.request.Request(url, data=data, headers={"User-Agent": UA, **(headers or {})})
+            h = {"User-Agent": UA, **(headers or {})}
+            auth = h.pop("Authorization", None)
+            req = urllib.request.Request(url, data=data, headers=h)
+            if auth:
+                req.add_unredirected_header("Authorization", auth)  # 轉址時不把 token 帶給別的主機
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 return decode(r.read(MAX_BYTES + 1))
         except urllib.error.HTTPError as e:
@@ -428,15 +432,16 @@ def apify_x(_):
                 title = " ".join(title.split())
                 title = title[:80] + ("…" if len(title) > 80 else "")
                 account_rows.append(rec(f"X（@{handle}）", date, title, url, handle="@" + handle))
-            if real and not account_rows:
+            print(f"[apify_x] @{handle} 回傳 {len(items)} 項，可用 {len(account_rows)} 則", flush=True)
+            if len(account_rows) < real / 2:
                 raise ValueError("貼文格式不符")
             rows.extend(account_rows)
             succeeded += 1
         except Exception as e:  # noqa: BLE001 — 保留其他帳號已取得的結果
             code = f"HTTP {e.code}" if isinstance(e, urllib.error.HTTPError) else type(e).__name__
             print(f"::warning title=apify_x::@{handle} 收集失敗：{code}")
-    if not succeeded:
-        raise ValueError("Apify 沒有成功收集任何帳號")
+    if not rows:  # since 往前多抓一天，至少該重抓到最新一則；三帳號全空＝抓取壞了
+        raise ValueError("Apify 沒有收集到任何貼文")
     return rows, succeeded
 
 

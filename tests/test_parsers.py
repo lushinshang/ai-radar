@@ -130,7 +130,8 @@ class Parsers(unittest.TestCase):
         limits = json.dumps({"data": {"current": {"monthlyUsageUsd": 0}, "monthlyUsageCycle": {"startAt": dt.datetime.now(dt.timezone.utc).date().isoformat()}}})
         with tempfile.TemporaryDirectory() as d, patch.object(collect, "APIFY_DATA", d), patch.dict(os.environ, {"APIFY_TOKEN": "secret_token"}), contextlib.redirect_stdout(io.StringIO()) as output:
             with patch.object(collect, "get", side_effect=lambda url, **kwargs: limits if url == collect.APIFY_LIMITS else '[{"noResults": true}, {"isReply": true}]'):
-                self.assertEqual(collect.apify_x(None), ([], 3))
+                with self.assertRaises(ValueError):  # since 會重抓最新一則，三帳號全空＝抓取壞了
+                    collect.apify_x(None)
             out = os.path.join(d, "out")
             with patch.object(collect, "get", side_effect=RuntimeError("secret_token")), patch.object(sys, "argv", ["collect.py", "--out", out, "--only", "apify_x"]):
                 self.assertEqual(collect.main(), 1)
@@ -146,6 +147,26 @@ class Parsers(unittest.TestCase):
             with self.assertRaises(ValueError):
                 collect.apify_x(None)
         self.assertEqual(collect.feed_date("Sat Dec 12 02:26:32 +0000 2026"), "2026-12-12")
+
+    def test_apify_mostly_unreadable_account_fails(self):
+        limits = json.dumps({"data": {"current": {"monthlyUsageUsd": 0}, "monthlyUsageCycle": {"startAt": dt.datetime.now(dt.timezone.utc).date().isoformat()}}})
+        good = {"id": "1", "text": "x", "createdAt": "Sat Dec 12 02:26:32 +0000 2026"}
+        items = json.dumps([good, {"id": "2"}, {"id": "3"}])
+        with tempfile.TemporaryDirectory() as d, patch.object(collect, "APIFY_DATA", d), patch.dict(os.environ, {"APIFY_TOKEN": "valid"}), patch.object(collect, "get", side_effect=lambda url, **kw: limits if url == collect.APIFY_LIMITS else items), contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaises(ValueError):
+                collect.apify_x(None)
+
+    def test_authorization_is_not_forwarded_on_redirect(self):
+        seen = []
+
+        def fake_urlopen(req, timeout):
+            seen.append(req)
+            return io.BytesIO(b"ok")
+
+        with patch.object(collect.urllib.request, "urlopen", fake_urlopen), patch.object(collect, "DELAY", 0):
+            collect.get("https://api.apify.com/x", headers={"Authorization": "Bearer t"}, tries=1)
+        self.assertEqual(seen[0].unredirected_hdrs.get("Authorization"), "Bearer t")
+        self.assertNotIn("Authorization", seen[0].headers)
 
     def test_svg_path_is_not_read_as_description(self):
         page = fixture("gh_trending.html").replace('aria-label="Sponsor @acme">Sponsor', 'aria-label="Sponsor @acme"><svg><path d="M8 0"></path></svg>Copilot')
