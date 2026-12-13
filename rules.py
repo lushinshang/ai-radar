@@ -34,13 +34,17 @@ def clean_url(url):
 
 # 首頁標籤：只看標題用字，不研判內容。(代號, 顯示名稱, 規則)
 TAGS = tuple((k, n, re.compile(p, re.I)) for k, n, p in (
-    ("model", "模型", r"模型|\bmodels?\b|GPT|Claude|Gemini|Llama|Qwen|DeepSeek|Mistral"),
-    ("agent", "Agent", r"agent|代理|智慧體|(?<![A-Za-z])MCP(?![A-Za-z])"),
-    ("security", "資安與安全", r"資安|安全|駭|漏洞|詐騙|深偽|deepfake|security|safety|attack|vulnerab|jailbreak|prompt injection|malware|phishing"),
-    ("chip", "晶片與算力", r"晶片|半導體|算力|輝達|NVIDIA|GPU|\bchips?\b|資料中心|data cent"),
-    ("policy", "政策法規", r"法規|法案|法院|監管|政策|訴訟|禁令|管制|白宮|歐盟|regulat|\blaws?\b|policy|court|lawsuit|\bban(s|ned)?\b"),
+    ("model", "模型", r"模型|\bmodels?\b|GPT|Claude|Gemini|Llama|Qwen|DeepSeek|Mistral|\bLLM\b|\bMoE\b|fine-tun(?:e|ed|ing)|微調|Grok|ChatGPT|Sora|Midjourney|multimodal|多模態|diffusion"),
+    ("agent", "Agent", r"agent|代理|智慧體|(?<![A-Za-z])MCP(?![A-Za-z])|Claude Code|Codex|Copilot|Vibe Coding|\bskills\b|\bswarm\b|AI 助理|\bbot\b"),
+    ("security", "資安與安全", r"資安|安全|駭|漏洞|詐騙|深偽|deepfake|security|safety|attack|vulnerab|jailbreak|prompt injection|malware|phishing|SynthID|\brisk\b|風險|限制存取|protective"),
+    ("chip", "晶片與算力", r"晶片|半導體|算力|輝達|NVIDIA|GPU|\bchips?\b|資料中心|data cent|\bHBM\b|\bTPU\b|datacenter|運算中心|AI 基建|供電|power grid|\bMLCC\b"),
+    ("policy", "政策法規", r"法規|法案|法院|監管|政策|訴訟|禁令|管制|白宮|歐盟|regulat|\blaws?\b|policy|court|lawsuit|\bban(s|ned)?\b|Congress|國會|版權|盜版|copyright|求償|\btrial\b|\bv\. "),
     ("open", "開源", r"開源|open[- ]source|open[- ]weight|GitHub|Hugging ?Face"),
     ("research", "研究", r"研究|論文|\bpapers?\b|research|benchmark|arXiv"),
+    ("dev", "開發與工具", r"Vibe Coding|Codex|Claude Code|\bskills\b|\bSDK\b|\bAPI\b|SageMaker|Bedrock|Plugin|software factor|GitHub"),
+    ("media", "影音生成", r"\bvideo\b|\baudio\b|\bvoice\b|diffusion|\b3D\b|影片|語音|transcription|image editing|Nano banana"),
+    ("org", "官方大廠", r"OpenAI|Anthropic|Google|DeepMind|\bMeta\b|Microsoft|\bAWS\b|Amazon|NVIDIA|輝達|\bxAI\b|Hugging ?Face|Apple|蘋果"),
+    ("kol", "KOL 與人物", r"Karpathy|Simon Willison|Sam Altman|Dario Amodei|黃仁勳|Jensen Huang|吳恩達|Andrew Ng|Yann LeCun|Demis Hassabis|馬斯克|Musk|唐鳳|audreyt|ihower|李宏毅|陳縕儂|Ethan Mollick|Gary Marcus|Nathan Lambert|Sebastian Raschka|poteto|thsottiaux|mattpocockuk"),
 ))
 
 # 公開資料不得出現的字串

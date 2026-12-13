@@ -84,6 +84,32 @@ class Build(unittest.TestCase):
         self.assertNotIn('<span class="card-tag">資安與安全</span>', card)
         self.assertIn('<div class="card-tags"></div>', build.card({**NEWS, "date": TODAY, "title": "普通標題"}))
 
+    def test_tag_defaults_and_extended_rules(self):
+        self.assertIn("research", build.tags_of("A new approach", "HF Daily Papers"))
+        self.assertIn("open", build.tags_of("A new approach", "GitHub Trending"))
+        for title, expected in (("LLM fine-tuning", "model"), ("Claude Code", "agent"),
+                                ("power grid", "chip"), ("copyright trial", "policy"),
+                                ("SynthID risk", "security"), ("SageMaker SDK", "dev"),
+                                ("Video transcription", "media"), ("OpenAI", "org"),
+                                ("Andrew Ng", "kol")):
+            with self.subTest(title=title):
+                self.assertIn(expected, build.tags_of(title))
+        self.assertIn("org", build.tags_of("ordinary title", "OpenAI"))
+        self.assertIn("kol", build.tags_of("ordinary title", "李宏毅（YouTube）"))
+        card = build.card({**NEWS, "source": "GitHub Trending", "title": "Codex Video"})
+        self.assertIn('data-t="agent open dev media"', card)
+        self.assertEqual(card.count('class="card-tag"'), 2)
+
+    def test_home_select_controls(self):
+        page = built([{"title": "Codex", "source": "GitHub Trending"}])("index.html")
+        for fragment in ('id="sourceSelect" aria-label="篩選來源"',
+                         'id="tagSelect" aria-label="篩選主題標籤"',
+                         '全部來源', '全部主題', 'optgroup',
+                         'params.get("src")', 'params.get("tag")',
+                         "window.addEventListener('popstate'", 'html.js .chips{display:none}'):
+            self.assertIn(fragment, page)
+        self.assertIn('data-tag="dev"', page)
+
     def test_date_range_label(self):
         today = build.dt.date.fromisoformat(TODAY)
         self.assertEqual(build.range_label([{"date": TODAY}], today), today.strftime("%m/%d 起"))

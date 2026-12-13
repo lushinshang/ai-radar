@@ -26,6 +26,7 @@
     <div><span>來源</span><strong>{{SOURCES}}</strong></div>
   </div>
   <div class="seg categories" role="group" aria-label="分類"><button type="button" data-group="" aria-pressed="true">全部</button>{{GROUPNAV}}</div>
+  <div class="select-filters"><select id="sourceSelect" aria-label="篩選來源"><option value="">全部來源</option></select><select id="tagSelect" aria-label="篩選主題標籤"><option value="">全部主題</option></select></div>
   <div class="chips" role="group" aria-label="標籤">{{CHIPS}}<noscript><a href="#top">清除標籤</a></noscript></div>
 </div></header>
 <div class="sticky-tools"><div class="wrap tools">
@@ -79,15 +80,34 @@ try {
   }
   localStorage.setItem(key, `${taipeiToday} ${time}`);
 } catch (e) { /* 儲存空間不可用時，仍保留其他功能。 */ }
-let region = '', group = '', today = false, tags = new Set();
+let region = '', group = '', today = false, tag = '', source = '';
+const sourceSelect = document.getElementById('sourceSelect'), tagSelect = document.getElementById('tagSelect');
+for (const a of $$('[data-tag]')) tagSelect.add(new Option(`${a.getAttribute('aria-label').split('，')[0]} (${a.querySelector('.n').textContent})`, a.dataset.tag));
+function sourceOptions() {
+  sourceSelect.replaceChildren(new Option('全部來源', ''));
+  for (const button of $$('[data-group]').filter(b => b.dataset.group && (!group || b.dataset.group === group))) {
+    const counts = new Map();
+    for (const card of cards.filter(c => c.dataset.g === button.dataset.group)) {
+      const name = card.querySelector('.src').textContent;
+      counts.set(name, (counts.get(name) || 0) + 1);
+    }
+    if (!counts.size) continue;
+    const optgroup = document.createElement('optgroup'); optgroup.label = button.textContent;
+    for (const [name, n] of [...counts].sort((a, b) => a[0].localeCompare(b[0]))) optgroup.append(new Option(`${name} (${n})`, name));
+    sourceSelect.append(optgroup);
+  }
+  if (![...sourceSelect.options].some(o => o.value === source)) source = '';
+  sourceSelect.value = source;
+}
 const expanded = new Set(), expandedSources = new Set();
 const sourceKey = c => JSON.stringify([c.dataset.d, c.querySelector(".src").textContent]);
 function syncURL() {
   const url = new URL(location.href);
-  for (const key of ["period", "g", "tags", "r", "q", "fold"]) url.searchParams.delete(key);
+  for (const key of ["period", "g", "tags", "tag", "src", "r", "q", "fold"]) url.searchParams.delete(key);
   if (today) url.searchParams.set("period", "today");
   if (group) url.searchParams.set("g", group);
-  if (tags.size) url.searchParams.set("tags", [...tags].join(","));
+  if (tag) url.searchParams.set("tag", tag);
+  if (source) url.searchParams.set("src", source);
   if (region) url.searchParams.set("r", region);
   if (q.value) url.searchParams.set("q", q.value);
   history.replaceState(history.state, "", url.pathname + url.search + (url.hash.startsWith("#tag-") ? "" : url.hash));
@@ -98,18 +118,22 @@ function restoreURL() {
   group = $$(`[data-group]`).some(b => b.dataset.group === params.get("g")) ? params.get("g") : "";
   region = ["tw", "intl"].includes(params.get("r")) ? params.get("r") : "";
   const valid = new Set($$(`[data-tag]`).map(a => a.dataset.tag));
-  tags = new Set((params.get("tags") || "").split(",").filter(t => valid.has(t)));
+  const requestedTag = params.get("tag") || (params.get("tags") || "").split(",")[0];
+  tag = valid.has(requestedTag) ? requestedTag : "";
+  source = params.get("src") || "";
   q.value = params.get("q") || "";
   expanded.clear(); expandedSources.clear();
 }
 function apply() {
+  sourceOptions();
+  tagSelect.value = tag;
   const word = norm(q.value);
   let shown = 0;
   for (const section of sections) {
     const matches = [], sources = new Map();
     section.querySelectorAll('.source-more').forEach(b => b.remove());
     for (const c of section.querySelectorAll('.card')) {
-      const ok = (!today || section.dataset.period === 'today') && (group ? c.dataset.g === group : c.dataset.g !== 'incidents') && (!region || c.dataset.r === region) && (!word || searchCache.get(c).includes(word)) && [...tags].every(t => c.dataset.t.split(' ').includes(t));
+      const ok = (!today || section.dataset.period === 'today') && (group ? c.dataset.g === group : c.dataset.g !== 'incidents') && (!region || c.dataset.r === region) && (!word || searchCache.get(c).includes(word)) && (!source || c.querySelector('.src').textContent === source) && (!tag || c.dataset.t.split(' ').includes(tag));
       c.hidden = true;
       if (ok) {
         matches.push(c);
@@ -149,7 +173,8 @@ function apply() {
   }
   if (today) add('今日', () => today = false);
   if (group) add(document.querySelector(`[data-group="${group}"]`).textContent, () => group = '');
-  for (const tag of tags) add(document.querySelector(`[data-tag="${tag}"]`).getAttribute('aria-label').split('，')[0], () => tags.delete(tag));
+  if (tag) add(tagSelect.selectedOptions[0].textContent, () => tag = "");
+  if (source) add(source, () => source = "");
   if (region) add(document.querySelector(`[data-region="${region}"]`).textContent, () => region = '');
   if (word) add(`搜尋：${q.value}`, () => q.value = '');
   document.getElementById('q-clear').hidden = !q.value;
@@ -157,7 +182,7 @@ function apply() {
   document.getElementById('today').setAttribute('aria-pressed', today);
   for (const b of $$('[data-group]')) b.setAttribute('aria-pressed', b.dataset.group === group);
   for (const b of $$('[data-region]')) b.setAttribute('aria-pressed', b.dataset.region === region);
-  for (const a of $$('[data-tag]')) a.setAttribute('aria-pressed', tags.has(a.dataset.tag));
+
 }
 let searchTimer;
 function changed() { clearTimeout(searchTimer); expanded.clear(); expandedSources.clear(); apply(); }
@@ -167,11 +192,12 @@ q.addEventListener('keydown', e => { if (e.key === 'Enter') changed(); });
 document.getElementById('today').onclick = () => { today = !today; changed(); };
 for (const b of $$('[data-region]')) b.onclick = () => { region = b.dataset.region; changed(); };
 for (const b of $$('[data-group]')) b.onclick = () => { group = b.dataset.group; changed(); };
-for (const a of $$('[data-tag]')) { a.setAttribute('role', 'button'); a.onclick = e => { e.preventDefault(); tags.has(a.dataset.tag) ? tags.delete(a.dataset.tag) : tags.add(a.dataset.tag); changed(); }; a.onkeydown = e => { if (e.key === ' ') { e.preventDefault(); a.click(); } }; }
+sourceSelect.onchange = () => { source = sourceSelect.value; changed(); };
+tagSelect.onchange = () => { tag = tagSelect.value; changed(); };
 for (const section of sections) section.querySelector('.show-all').onclick = () => { const hidden = [...section.querySelectorAll('.card')].filter(c => c.hidden); expanded.add(section); apply(); hidden.find(c => !c.hidden)?.querySelector('.title').focus({ preventScroll: true }); };
-document.getElementById('clear').onclick = () => { today = false; group = ''; region = ''; tags.clear(); q.value = ''; changed(); };
+document.getElementById('clear').onclick = () => { today = false; group = ''; region = ''; tag = ''; source = ''; q.value = ''; changed(); };
 restoreURL();
-if (!location.search && location.hash.startsWith('#tag-') && document.querySelector(`[data-tag="${CSS.escape(location.hash.slice(5))}"]`)) tags.add(location.hash.slice(5));
+if (!location.search && location.hash.startsWith('#tag-') && document.querySelector(`[data-tag="${CSS.escape(location.hash.slice(5))}"]`)) tag = location.hash.slice(5);
 apply();
 window.addEventListener('popstate', () => { restoreURL(); apply(); });
 const stale = document.getElementById('stale');

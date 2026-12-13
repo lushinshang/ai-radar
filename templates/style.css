@@ -129,3 +129,9 @@ a.title:visited{color:#80695f}
 
 .badge-new{background:var(--active);color:var(--canvas);border-radius:4px;padding:0 5px;font-size:12px}
 #count,#new-count,.show-all,.source-more{font-variant-numeric:tabular-nums}
+
+/* JavaScript 下使用精簡選單；無 JavaScript 時保留標籤連結。 */
+html.js .chips{display:none}
+html:not(.js) .select-filters{display:none}
+.select-filters{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.select-filters select{min-height:44px;max-width:100%;min-width:0;flex:1 1 180px;border-color:var(--active);background:var(--card);color:var(--ink)}

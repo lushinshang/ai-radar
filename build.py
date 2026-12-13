@@ -70,8 +70,10 @@ def info(source):
     return SOURCE_INFO.get(KEY_OF.get(source), ("media", _GL, _RSS))
 
 
-def tags_of(title):
-    return [key for key, _, rx in rules.TAGS if rx.search(title)]
+def tags_of(title, source=""):
+    defaults = {"HF Daily Papers": "research", "GitHub Trending": "open"}
+    return [key for key, _, rx in rules.TAGS
+            if rx.search(title) or (key in ("org", "kol") and rx.search(source)) or defaults.get(source) == key]
 
 
 def md(date):
@@ -105,7 +107,7 @@ def range_label(rows, today):
 
 
 def card(r):
-    tag_keys = tags_of(r["title"])
+    tag_keys = tags_of(r["title"], r["source"])
     labels = {key: label for key, label, _ in rules.TAGS}
     badges = "".join(f'<span class="card-tag">{esc(labels[key])}</span>' for key in tag_keys[:2])
     return (f'<article class="card" data-d="{esc(r["date"])}" data-r="{"tw" if info(r["source"])[1] == _TW else "intl"}"'
@@ -178,7 +180,7 @@ def tag_parts(rows):
     """無 JavaScript 時以 :target 提供單一標籤篩選。"""
     anchors, chips, css = [], [], []
     for key, label, _ in rules.TAGS:
-        n = sum(key in tags_of(r["title"]) for r in rows)
+        n = sum(key in tags_of(r["title"], r["source"]) for r in rows)
         if not n:
             continue
         anchors.append(f'<span class="anchor" id="tag-{key}"></span>')
