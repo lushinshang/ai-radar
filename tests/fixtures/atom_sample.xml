@@ -1,0 +1,5 @@
+<feed xmlns="http://www.w3.org/2005/Atom">
+<entry><updated>2026-11-05T16:35:43Z</updated><link rel="alternate" type="text/html" href="https://github.com/mitre-attack/attack-stix-data/releases/tag/v20.1"/><title>ATT&amp;CK version 20.1</title></entry>
+<entry><updated>2026-11-05T16:14:19Z</updated><link rel="alternate" type="text/html" href="https://github.com/mitre-attack/attack-stix-data/releases/tag/v20.0"/><title>ATT&amp;CK version 20.0</title></entry>
+<entry><updated>2026-08-05T22:58:54Z</updated><link rel="alternate" type="text/html" href="https://github.com/mitre-attack/attack-stix-data/releases/tag/v19.2"/><title>ATT&amp;CK version 19.2</title></entry>
+</feed>

@@ -1,0 +1,351 @@
+"""收集公開資訊的「日期、標題、連結」。不抓任何文章內頁。
+
+每個來源獨立執行：一個失敗只記在 status.json，其他照跑。
+
+用法：python3 collect.py --out incoming [--only openai,cna]
+"""
+import argparse
+import datetime as dt
+import email.utils
+import html
+import json
+import os
+import re
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import zlib
+from zoneinfo import ZoneInfo
+
+import rules
+
+UA = "intel-link-collector/1.0"  # 誠實標示為自動程式；不放個人或專案資訊
+DELAY = 1.5
+TIMEOUT = 40
+TPE = ZoneInfo("Asia/Taipei")
+_last = [0.0]
+MAX_BYTES = 50_000_000  # 單一回應（解壓後）上限
+
+
+def decode(raw, limit=MAX_BYTES):
+    """有些站（deepmind.google）不管我們有沒有要求都回 gzip；不解壓會讀到亂碼。解壓後超過上限就拒絕，避免壓縮炸彈。"""
+    if len(raw) > limit:
+        raise ValueError("回應過大")
+    if raw[:2] == b"\x1f\x8b":
+        d = zlib.decompressobj(16 + zlib.MAX_WBITS)
+        raw = d.decompress(raw, limit)
+        if d.unconsumed_tail:
+            raise ValueError("解壓後回應過大")
+    return raw.decode("utf-8-sig", "replace")
+
+
+def get(url, data=None, headers=None, tries=2):
+    """失敗一律丟例外，由 main 記到該來源的狀態。"""
+    for i in range(tries):
+        wait = DELAY - (time.time() - _last[0])
+        if wait > 0:
+            time.sleep(wait)
+        _last[0] = time.time()
+        try:
+            req = urllib.request.Request(url, data=data, headers={"User-Agent": UA, **(headers or {})})
+            with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+                return decode(r.read(MAX_BYTES + 1))
+        except urllib.error.HTTPError as e:
+            if i == tries - 1 or e.code not in (429, 500, 502, 503, 504):
+                raise
+            time.sleep(15)
+        except OSError:
+            if i == tries - 1:
+                raise
+            time.sleep(5)
+
+
+def clean(s):
+    return " ".join(html.unescape(re.sub(r"<!\[CDATA\[|\]\]>|<[^>]+>", "", s)).split())
+
+
+def tag(block, name):
+    m = re.search(rf"<{name}[^>]*>(.*?)</{name}>", block, re.S)
+    return clean(m.group(1)) if m else ""
+
+
+def rec(source, date, title, url, **extra):
+    return {"id": extra.pop("id", url), "date": date, "source": source, "title": title, "url": url, **extra}
+
+
+def openai_dev(_, days=60):
+    """OpenAI 開發者部落格：RSS 不含部落格文章，只能解析列表頁。列表日期多半沒有年份，依「由新到舊」的順序推算。"""
+    text = get("https://developers.openai.com/blog")
+    today = dt.datetime.now(TPE).date()
+    since = today - dt.timedelta(days=days)
+    out, prev = {}, today + dt.timedelta(days=1)
+    for m in re.finditer(r'<a\b[^>]*?href="(/blog/[a-z0-9-]+)/?"[^>]*>(.*?)</a>', text, re.S):
+        chunks = [c for c in (html.unescape(x).strip() for x in re.split(r"<[^>]+>", m[2])) if c]
+        for i, c in enumerate(chunks[:-1]):
+            hit = re.fullmatch(r"([A-Z][a-z]{2} \d{1,2})(?:, (20\d\d))?", c)
+            if hit:
+                break
+        else:
+            continue  # 導覽列的連結沒有日期
+        year = int(hit[2] or prev.year)
+        d = dt.datetime.strptime(f"{hit[1]} {year}", "%b %d %Y").date()
+        if not hit[2] and d > prev + dt.timedelta(days=31):  # 往下讀日期反而大幅變新＝跨到前一年（小幅亂序不算）
+            d = d.replace(year=year - 1)
+        prev = d
+        u = "https://developers.openai.com" + m[1]
+        out.setdefault(u, rec("OpenAI Developers", d.isoformat(), " ".join(chunks[i + 1].split()), u))
+    if not out:
+        raise ValueError("開發者部落格讀不到任何文章，版面可能改了")
+    return [r for r in out.values() if r["date"] >= since.isoformat()], len(out)
+
+
+def anthropic(_, days=60):
+    """Anthropic 的 news 與 research 列表頁（沒有 RSS）：讀頁面內嵌資料的標題、日期、網址。"""
+    base = "https://www.anthropic.com"
+    paths = {u.rsplit("/", 1)[1]: u for u in re.findall(r"<loc>(%s/(?:news|research)/[^<]+?)/?</loc>" % base, get(base + "/sitemap.xml"))}
+    since = (dt.datetime.now(TPE).date() - dt.timedelta(days=days)).isoformat()
+    dec, out, parsed = json.JSONDecoder(), {}, set()
+    for section in ("news", "research"):
+        chunks = re.findall(r'self\.__next_f\.push\(\[1,"((?:[^"\\]|\\.)*)"\]\)', get(f"{base}/{section}"))
+        text = "".join(json.loads(f'"{c}"') for c in chunks)
+        count = 0
+        for m in re.finditer(r'"publishedOn":', text):
+            i = m.start()
+            for _try in range(40):  # 往前找包住這個欄位的最近一層物件
+                i = text.rfind("{", 0, i)
+                if i < 0:
+                    break
+                try:
+                    o, end = dec.raw_decode(text, i)
+                except ValueError:
+                    continue
+                if end > m.start() and "publishedOn" in o:
+                    slug = o.get("slug")
+                    slug = slug.get("current") if isinstance(slug, dict) else slug
+                    d, title = str(o["publishedOn"])[:10], o.get("title")
+                    if slug and isinstance(title, str) and title.strip() and re.fullmatch(r"\d{4}-\d\d-\d\d", d):
+                        count += 1
+                        parsed.add(slug)
+                        link = o.get("directoryUrl") or o.get("linkedUrl")
+                        u = urllib.parse.urljoin(base, link) if link else paths.get(slug, f"{base}/{section}/{slug}")
+                        if d >= since:
+                            out.setdefault(slug, rec("Anthropic", d, " ".join(title.split()), u))
+                    break
+        if not count:
+            raise ValueError(f"{section} 頁讀不到任何文章，版面可能改了")
+    return list(out.values()), len(parsed)
+
+
+def sitemap(source, url):
+    blocks = re.findall(r"<url>(.*?)</url>", get(url), re.S)
+    if not blocks:
+        raise ValueError("sitemap 沒有任何 <url>")
+    out, valid = [], 0
+    for b in blocks:
+        u, t, d = tag(b, "loc"), tag(b, "news:title"), tag(b, "news:publication_date")[:10]
+        if u and t and d:
+            valid += 1
+            # 晶片與股價新聞常只提輝達或算力，不算 AI 消息
+            if rules.AI.search(rules.CHIP.sub("", t)):
+                out.append(rec(source, d, t, u))
+    if valid < len(blocks) / 2:  # 欄位改名時會整批讀不到，要算失敗而不是「0 筆」
+        raise ValueError(f"sitemap 格式可能改了：{len(blocks)} 項只讀得到 {valid} 項")
+    return out, valid
+
+
+def feed_date(s):
+    """RSS／Atom 的各種日期寫法 → 臺北日期字串；讀不懂回空字串。"""
+    s = s.strip()
+    d = None
+    try:
+        d = email.utils.parsedate_to_datetime(s)
+    except (TypeError, ValueError):
+        pass
+    if d is None:
+        try:
+            d = dt.datetime.fromisoformat(s.replace("Z", "+00:00"))
+        except ValueError:
+            try:
+                d = dt.datetime.strptime(s, "%b %d, %Y %H:%M:%S%z")
+            except ValueError:
+                return ""
+    if d.tzinfo is None:
+        d = d.replace(tzinfo=dt.timezone.utc)
+    return d.astimezone(TPE).date().isoformat()
+
+
+def _parse_feed(url):
+    """抓取並解析 RSS／Atom 項目，回傳 ([(item_xml, url, title, date), ...], 總項數)；格式異常丟 ValueError。"""
+    text = get(url)
+    items = re.findall(r"<item\b[^>]*>.*?</item>|<entry\b[^>]*>.*?</entry>", text, re.S)
+    if not items:
+        raise ValueError("feed 沒有任何 <item>／<entry>")
+    rows = []
+    for it in items:
+        m = re.search(r"<link[^>]*\bhref=\"([^\"]+)\"", it)  # Atom
+        u = html.unescape(m.group(1)) if m else (tag(it, "link") or tag(it, "guid"))
+        t = tag(it, "title")
+        d = ""
+        for name in ("pubDate", "published", "updated", "dc:date"):
+            d = feed_date(tag(it, name)) if tag(it, name) else ""
+            if d:
+                break
+        if u.startswith("http") and t and d:
+            rows.append((it, u, t, d))
+    if len(rows) < len(items) / 2:  # 欄位改名時整批讀不到，要算失敗而不是「0 筆」
+        raise ValueError(f"feed 格式可能改了：{len(items)} 項只讀得到 {len(rows)} 項")
+    return rows, len(items)
+
+
+def feed(source, url, keep=None, days=14):
+    """通用 RSS／Atom：只取近 days 天，標題符合 keep（正規表示式）才留。格式變了就丟例外。"""
+    rows, total = _parse_feed(url)
+    since = (dt.datetime.now(TPE).date() - dt.timedelta(days=days)).isoformat()
+    out = {}
+    for _, u, t, d in rows:
+        if d >= since and (keep is None or keep.search(t)):
+            out[u] = rec(source, d, t, u)
+    return list(out.values()), total
+
+
+def ithome(_):
+    items = re.findall(r"<item>(.*?)</item>", get("https://www.ithome.com.tw/rss"), re.S)
+    if not items:
+        raise ValueError("RSS 沒有任何 <item>")
+    out = []
+    for it in items:
+        u = tag(it, "guid") or tag(it, "link")
+        pub = tag(it, "pubDate")
+        d = pub[:10] if re.match(r"\d{4}-", pub) else email.utils.parsedate_to_datetime(pub).date().isoformat()
+        out.append(rec("iThome", d, tag(it, "title"), u))
+    if sum(bool(r["id"] and r["title"]) for r in out) < len(out) / 2:
+        raise ValueError("RSS 格式可能改了：多數項目缺標題或連結")
+    return list({r["id"]: r for r in out if rules.AI.search(r["title"])}.values()), len(items)
+
+
+def technews(_):
+    """科技新報：全站 feed 只留 AI 標題；AI 分類整個收。"""
+    a, n1 = feed("科技新報", "https://technews.tw/feed/", rules.AI)
+    b, n2 = feed("科技新報 AI", "https://technews.tw/category/ai/feed/")
+    return list({r["id"]: r for r in a + b}.values()), n1 + n2  # 同一篇兩邊都有時以 AI 分類為準
+
+
+def informationsecurity(_):
+    """資安人：沒有 RSS 也沒有日期。只讀首頁一頁（robots 未禁止），不碰任何文章頁；日期用首次收到的日子。"""
+    page = "https://www.informationsecurity.com.tw/main/index.aspx"
+    today = dt.datetime.now(TPE).date().isoformat()
+    out = {}
+    for aid, t in re.findall(r'href="[^"]*article_detail\.aspx\?aid=(\d+)[^"]*"[^>]*>(.*?)</a>', get(page), re.S):
+        t = clean(t)
+        if t:
+            u = f"https://www.informationsecurity.com.tw/article/article_detail.aspx?aid={aid}"
+            out[u] = (int(aid), rec("資安人", today, t, u))
+    if len(out) < 3:
+        raise ValueError(f"首頁只讀到 {len(out)} 則文章連結，版面可能改了")
+    return [r for aid, r in out.values() if aid >= ISEC_MIN_AID and rules.AI.search(r["title"])], len(out)
+
+
+# 資安人沒有發布日，以首次收到日當日期；編號小於此值的是起收日（12/11）以前的舊文
+ISEC_MIN_AID = 13613
+
+# 代號, 顯示名稱, RSS／Atom 網址, 是否為綜合來源（要過 AI 關鍵字）
+FEEDS = (
+    ("openai", "OpenAI", "https://openai.com/news/rss.xml", False),
+    ("deepmind", "Google DeepMind", "https://deepmind.google/blog/rss.xml", False),
+    ("googleai", "Google AI", "https://blog.google/technology/ai/rss/", False),
+    ("gresearch", "Google Research", "https://research.google/blog/rss/", True),
+    ("msresearch", "Microsoft Research", "https://www.microsoft.com/en-us/research/feed/", True),
+    ("nvidia", "NVIDIA", "https://blogs.nvidia.com/feed/", True),
+    ("huggingface", "Hugging Face", "https://huggingface.co/blog/feed.xml", False),
+    ("awsml", "AWS Machine Learning", "https://aws.amazon.com/blogs/machine-learning/feed/", False),
+    ("simonw", "Simon Willison", "https://simonwillison.net/atom/entries/", False),
+    ("karpathy", "Andrej Karpathy", "https://karpathy.bearblog.dev/feed/", False),
+    ("raschka", "Sebastian Raschka", "https://magazine.sebastianraschka.com/feed", False),
+    ("interconnects", "Interconnects", "https://www.interconnects.ai/feed", False),
+    ("lilian", "Lil'Log", "https://lilianweng.github.io/index.xml", False),
+    ("hamel", "Hamel Husain", "https://hamel.dev/index.xml", False),
+    ("eugeneyan", "Eugene Yan", "https://eugeneyan.com/rss/", False),
+    ("latentspace", "Latent Space", "https://www.latent.space/feed", False),
+    ("mollick", "One Useful Thing", "https://www.oneusefulthing.org/feed", False),
+    ("dwarkesh", "Dwarkesh Podcast", "https://www.dwarkesh.com/feed", False),
+    ("importai", "Import AI", "https://importai.substack.com/feed", False),
+    ("marcus", "Marcus on AI", "https://garymarcus.substack.com/feed", False),
+    ("zvi", "Zvi Mowshowitz", "https://thezvi.substack.com/feed", False),
+    ("cais", "Center for AI Safety", "https://newsletter.safe.ai/feed", False),
+    ("embracethered", "Embrace The Red", "https://embracethered.com/blog/index.xml", False),
+    ("ihower", "ihower", "https://feeds.feedburner.com/ihower", False),
+    ("israynot", "Ray（israynotarray）", "https://israynotarray.com/atom.xml", True),
+    ("aihero", "AI Hero", "https://www.aihero.dev/rss.xml", False),
+    ("mittr", "MIT Technology Review", "https://www.technologyreview.com/topic/artificial-intelligence/feed", False),
+    ("techcrunch", "TechCrunch", "https://techcrunch.com/category/artificial-intelligence/feed/", False),
+    ("ieee", "IEEE Spectrum", "https://spectrum.ieee.org/feeds/topic/artificial-intelligence.rss", False),
+    ("techxplore", "TechXplore", "https://techxplore.com/rss-feed/machine-learning-ai-news/", False),
+    ("verge", "The Verge", "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml", False),
+    ("arstechnica", "Ars Technica", "https://arstechnica.com/ai/feed/", False),
+    ("wired", "Wired", "https://www.wired.com/feed/tag/ai/latest/rss", False),
+    ("techorange", "科技報橘", "https://techorange.com/feed/", True),
+    ("trendtw", "趨勢科技", "https://blog.trendmicro.com.tw/?feed=rss2", True),
+    ("thn", "The Hacker News", "https://feeds.feedburner.com/TheHackersNews", True),
+    ("unit42", "Unit 42", "https://unit42.paloaltonetworks.com/feed/", True),
+    ("nist", "NIST", "https://www.nist.gov/news-events/news/rss.xml", True),
+    ("owasp_genai", "OWASP GenAI", "https://genai.owasp.org/feed/", False),
+    ("alignment", "Alignment Forum", "https://www.alignmentforum.org/feed.xml", False),
+    ("aiid", "AI Incident Database", "https://incidentdatabase.ai/rss.xml", False),
+    ("hn", "Hacker News", "https://hnrss.org/newest?q=LLM&points=100", True),
+)
+
+
+def rss(name, url, general):
+    return lambda a: feed(name, url, rules.AI if general else None)
+
+
+# 名稱 -> (類別, 函式)
+SOURCES = {key: ("news", rss(name, url, general)) for key, name, url, general in FEEDS}
+SOURCES.update({
+    "openai_dev": ("news", openai_dev),
+    "anthropic": ("news", anthropic),
+    "technews": ("news", technews),
+    "ithome": ("news", ithome),
+    "isec": ("news", informationsecurity),
+    "cna": ("news", lambda a: sitemap("中央社", "https://www.cna.com.tw/googlenewssitemap_fromremote_cfp.xml")),
+})
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--only", default="", help="逗號分隔的來源名稱")
+    ap.add_argument("--ltn-days", type=int, default=2)
+    a = ap.parse_args()
+    names = [n for n in a.only.split(",") if n] or list(SOURCES)
+    os.makedirs(a.out, exist_ok=True)
+    status, ok = {}, 0
+    for name in names:
+        kind, fn = SOURCES[name]
+        t0 = time.time()
+        now = dt.datetime.now().strftime("%Y-%m-%d %H:%M")
+        try:
+            rows, parsed = fn(a)
+            tmp = os.path.join(a.out, name + ".tmp")
+            with open(tmp, "w", encoding="utf-8") as f:
+                f.writelines(json.dumps({"kind": kind, **r}, ensure_ascii=False) + "\n" for r in rows)
+            os.replace(tmp, os.path.join(a.out, name + ".jsonl"))
+            status[name] = {"ok": True, "at": now, "parsed": parsed, "kept": len(rows)}
+            ok += 1
+        except Exception as e:  # noqa: BLE001 — 一個來源壞掉不能拖垮其他來源；錯誤寫進狀態檔
+            code = f"HTTP {e.code}" if isinstance(e, urllib.error.HTTPError) else type(e).__name__
+            status[name] = {"ok": False, "at": now, "error": f"{code}: {e}"[:200]}
+        s = status[name]
+        s["seconds"] = round(time.time() - t0, 1)
+        print(f"[{name}] " + (f"OK 解析 {s['parsed']} 保留 {s['kept']}" if s["ok"] else f"失敗 {s['error']}")
+              + f"（{s['seconds']}s）", flush=True)
+    with open(os.path.join(a.out, "status.json"), "w", encoding="utf-8") as f:
+        json.dump(status, f, ensure_ascii=False, indent=1)
+    print(f"完成 {ok}/{len(names)}")
+    return 0 if ok else 1  # 全部失敗才算整次失敗
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<script>document.documentElement.className = 'js';</script>
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Radar｜AI 新知彙整</title>
+<link rel="icon" href="data:,">
+<style>
+{{STYLE}}
+{{TAG_CSS}}
+</style>
+</head>
+<body>
+<span class="anchor" id="top"></span>{{ANCHORS}}
+<div class="page">
+<header class="hero"><div class="wrap">
+  <h1>AI Radar</h1>
+  <p class="lead">彙整公開的 AI 消息，只收日期、標題與原始連結。更新於 {{BUILT}}（臺北）。</p>
+  <p class="alert" id="stale" role="status" hidden data-built="{{BUILT_ISO}}">超過 18 小時沒有更新，資料可能過時。</p>
+  <dl class="stats">
+    <div><dt>今日</dt><dd>{{TODAY}}</dd></div>
+    <div><dt>近 {{DAYS}} 天</dt><dd>{{TOTAL}}</dd></div>
+    <div><dt>來源</dt><dd>{{SOURCES}}</dd></div>
+  </dl>
+  <nav aria-label="分類">{{GROUPNAV}}<a class="page-link" href="history.html">歷史查詢</a><a class="page-link" href="docs.html">網站說明</a></nav>
+  <div class="chips" aria-label="標籤">{{CHIPS}}</div>
+  <div class="tools">
+    <input type="search" id="q" placeholder="搜尋標題或來源" aria-label="搜尋標題或來源">
+    <span class="seg"><button type="button" data-region="" aria-pressed="true">全部</button><button type="button" data-region="tw" aria-pressed="false">臺灣</button><button type="button" data-region="intl" aria-pressed="false">國際</button></span>
+    <button type="button" id="fold" aria-pressed="false">折疊同日同標題</button>
+  </div>
+</div></header>
+<div class="wrap">
+  {{FILTERBARS}}
+  <p class="n" id="count" role="status"></p>
+  <main>{{GROUPS}}{{INCIDENTS}}</main>
+  <footer><p><a href="#top">回到目錄</a></p><p>標題與內容權利屬原出處。{{TAKEDOWN}}</p></footer>
+</div>
+</div>
+<script>
+const $$ = s => [...document.querySelectorAll(s)];
+const q = document.getElementById('q'), fold = document.getElementById('fold'), count = document.getElementById('count');
+const cards = $$('.card');
+const norm = t => t.toLowerCase().replace(/臺/g, '台').replace(/\s+/g, ' ').trim(); // 台／臺視為同一字
+const was = new Map(); // 篩選前的收合狀態
+let region = '';
+function apply() {
+  const word = norm(q.value), tag = location.hash.startsWith('#tag-') ? location.hash.slice(5) : '';
+  const folding = fold.getAttribute('aria-pressed') === 'true', seen = new Map();
+  let shown = 0;
+  for (const c of cards) {
+    c.querySelector('.more')?.remove();
+    let ok = (!region || c.dataset.r === region) && (!word || norm(c.textContent).includes(word));
+    c.hidden = !ok;
+    if (!ok || (tag && !c.dataset.t.split(' ').includes(tag))) continue;
+    if (folding) {
+      const key = c.dataset.d + '\n' + norm(c.querySelector('.title').textContent);
+      const first = seen.get(key);
+      if (first) { c.hidden = true; first.extra += 1; continue; }
+      seen.set(key, {card: c, extra: 0});
+    }
+    shown += 1;
+  }
+  for (const {card, extra} of seen.values()) if (extra) {
+    const p = document.createElement('p'); p.className = 'more'; p.textContent = `另有 ${extra} 則同標題`; card.append(p);
+  }
+  const filtering = Boolean(word || region || tag);
+  for (const d of $$('main details')) {
+    const n = [...d.querySelectorAll('.card')].filter(c => !c.hidden && (!tag || c.dataset.t.split(' ').includes(tag))).length;
+    d.querySelector(':scope > summary .n').textContent = n;
+    d.hidden = !n;
+    if (filtering) { if (!was.has(d)) was.set(d, d.open); d.open = true; }
+    else if (was.has(d)) { d.open = was.get(d); was.delete(d); }
+  }
+  count.textContent = filtering || folding ? `符合 ${shown} 則` : '';
+}
+q.addEventListener('input', apply);
+addEventListener('hashchange', () => {
+  apply();
+  if (location.hash.startsWith('#g-')) document.querySelector(location.hash)?.setAttribute('open', '');
+});
+fold.onclick = () => { fold.setAttribute('aria-pressed', fold.getAttribute('aria-pressed') !== 'true'); apply(); };
+for (const b of $$('[data-region]')) b.onclick = () => {
+  region = b.dataset.region;
+  for (const x of $$('[data-region]')) x.setAttribute('aria-pressed', x === b);
+  apply();
+};
+if (location.hash) apply();
+const stale = document.getElementById('stale');
+stale.hidden = Date.now() - Date.parse(stale.dataset.built) < 18 * 3600e3;
+</script>
+</body>
+</html>

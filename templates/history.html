@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>歷史查詢｜AI Radar</title>
+<link rel="icon" href="data:,">
+<style>
+{{STYLE}}
+</style>
+</head>
+<body>
+<header class="hero"><div class="wrap">
+  <h1>歷史查詢</h1>
+  <p class="lead">資料自 2026-12-11 起收集。</p>
+  <nav><a class="pill" href="index.html">回最新消息</a><a class="pill" href="docs.html">網站說明</a></nav>
+  <div class="tools"><select id="month" aria-label="月份"></select><input type="search" id="q" placeholder="搜尋標題或來源" aria-label="搜尋標題或來源"></div>
+</div></header>
+<div class="wrap">
+  <p class="n" id="count" role="status"></p>
+  <main><div class="cards" id="list"></div><button type="button" id="more" hidden>顯示更多</button></main>
+  <footer><p>標題與內容權利屬原出處。{{TAKEDOWN}}</p></footer>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const norm = t => t.toLowerCase().replace(/臺/g, '台');
+let rows = [], limit = 100, seq = 0;
+function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; }
+function card(r) {
+  const c = el('article', 'card'), meta = el('p', 'meta'), a = el('a', 'title', r.title);
+  meta.append(el('span', '', r.source), el('time', '', r.date));
+  if (/^https?:\/\//.test(r.url)) { a.href = r.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+  c.append(meta, a);
+  return c;
+}
+function render() {
+  const q = norm($('q').value.trim());
+  const hit = q ? rows.filter(r => norm(r.source + ' ' + r.title).includes(q)) : rows;
+  $('count').textContent = `${hit.length} 則`;
+  $('list').replaceChildren(...hit.slice(0, limit).map(card));
+  $('more').hidden = hit.length <= limit;
+}
+async function load() {
+  const mine = ++seq;
+  try {
+    const r = await fetch(`data/news/${$('month').value}.jsonl`);
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const text = await r.text();
+    if (mine !== seq) return;
+    rows = text.split('\n').filter(Boolean).map(l => JSON.parse(l)).sort((a, b) => b.date.localeCompare(a.date));
+    limit = 100;
+    render();
+  } catch (e) { if (mine === seq) { $('count').textContent = `讀取失敗：${e.message}`; $('list').replaceChildren(); } }
+}
+fetch('data/manifest.json').then(r => r.json()).then(m => {
+  $('month').replaceChildren(...m.news.slice().reverse().map(x => el('option', '', x)));
+  if (m.news.length) load(); else $('count').textContent = '目前沒有資料。';
+}).catch(() => $('count').textContent = '目前沒有資料。');
+$('month').onchange = load;
+$('q').oninput = () => { limit = 100; render(); };
+$('more').onclick = () => { limit += 200; render(); };
+</script>
+</body>
+</html>

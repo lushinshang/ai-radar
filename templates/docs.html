@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="index, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>網站說明｜AI Radar</title>
+<meta name="description" content="AI Radar 彙整公開的 AI 消息，只收日期、標題與原始連結。">
+<link rel="icon" href="data:,">
+<style>
+{{STYLE}}
+</style>
+</head>
+<body>
+<header class="hero"><div class="wrap">
+  <h1>網站說明</h1>
+  <p class="lead">AI Radar 彙整公開的 AI 消息，只收日期、標題與原始連結，不轉載內文、不做研判。</p>
+  <nav><a class="pill" href="index.html">最新消息</a><a class="pill" href="history.html">歷史查詢</a></nav>
+</div></header>
+<div class="wrap">
+<main>
+  <h2>更新時間</h2>
+  <p>排定每天臺北時間 {{TIMES}} 更新，不保證準時。超過 18 小時沒有更新時首頁會顯示警示。本頁產生於 {{BUILT}}。</p>
+  <h2>收錄來源（{{COUNT}}）</h2>
+  <div class="scroll"><table><thead><tr><th>來源</th><th>分類</th><th>地區</th><th>取得方式</th><th>狀態</th><th>最後成功</th><th>最新一則</th></tr></thead><tbody>{{ROWS}}</tbody></table></div>
+  <h2>收錄規則</h2>
+  <ul>
+    <li>AI 專門的來源整個收；綜合性來源只收標題命中 AI 關鍵字者。</li>
+    <li>中央社每天最多 3 則，不收只提到輝達或算力的標題。</li>
+    <li>AI Incident Database 依週彙整。</li>
+    <li>同一件事的多則報導不合併；首頁可選擇折疊同日同標題。</li>
+    <li>標籤與分類只依標題用字與來源，不代表對內容的判斷。</li>
+    <li>資安人沒有發布日，顯示本站首次收到的日期。</li>
+    <li>資料自 2026-12-11 起。規則全文：{{RULES}}</li>
+  </ul>
+  <h2>設計文件</h2>
+  <p><a href="docs/PRD.html">產品需求（PRD）</a>、<a href="docs/SDD.html">系統設計（SDD）</a>、<a href="docs/flow.html">系統流程圖</a></p>
+  <h2>更正與下架</h2>
+  <p>{{TAKEDOWN}}</p>
+</main>
+<footer><p>標題與內容權利屬原出處。</p></footer>
+</div>
+</body>
+</html>

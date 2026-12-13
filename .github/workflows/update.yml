@@ -1,0 +1,98 @@
+name: update
+on:
+  schedule:
+    - cron: '0 23 * * *' # 臺北 07:00
+    - cron: '0 3 * * *' # 臺北 11:00
+    - cron: '0 7 * * *' # 臺北 15:00
+    - cron: '0 11 * * *' # 臺北 19:00
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['build.py', 'collect.py', 'rules.py', 'export.py', 'templates/**', 'docs/**', '.github/workflows/update.yml']
+permissions:
+  contents: read
+concurrency:
+  group: update
+  cancel-in-progress: false
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write # 用來推送 data/ 與 gh-pages
+      issues: write # 失敗時開 issue 通知，恢復後自動關閉
+    env:
+      TZ: Asia/Taipei
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - run: python3 -m unittest discover -s tests -v
+      - id: collect
+        run: python3 collect.py --out incoming
+        continue-on-error: true # 部分來源失敗不擋發布；全部失敗在最後一步讓這次執行變紅
+      - name: report failed sources
+        run: |
+          python3 - <<'PY'
+          import json
+          st = json.load(open("incoming/status.json"))
+          bad = {k: v for k, v in st.items() if not v.get("ok")}
+          for k, v in bad.items():
+              print(f"::warning title=來源失敗 {k}::{v.get('error')}")
+          print(f"來源 {len(st) - len(bad)}/{len(st)} 成功；失敗：{', '.join(bad) or '無'}")
+          PY
+      - run: python3 export.py incoming
+      - name: commit, check, push
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add data
+          git diff --cached --quiet || git commit -qm "data: $(date '+%F %H:%M')"
+          # data/ 以本次新產出為準：rebase 中 theirs 是正在重放的本次提交，衝突時採用它
+          for i in 1 2 3; do
+            git pull --rebase -X theirs -q
+            python3 check.py
+            git push -q && break
+            [ "${i}" = 3 ] && { echo "::error::推送連續失敗 3 次"; exit 1; }
+            sleep 5
+          done
+      - run: python3 build.py
+      - name: publish to gh-pages
+        env:
+          TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          touch _site/.nojekyll
+          cd _site
+          git init -q -b gh-pages
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git commit -qm "deploy: $(date '+%F %H:%M')"
+          git push -q --force "https://x-access-token:${TOKEN}@github.com/${REPO}.git" gh-pages
+      - if: steps.collect.outcome == 'failure'
+        run: echo "所有來源都收集失敗" && exit 1
+      - name: open issue on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          n="$(gh issue list --state open --author 'app/github-actions' --search 'in:title 更新失敗' --json number --jq '.[0].number // empty')"
+          if [ -n "${n}" ]; then
+            gh issue comment "${n}" --body "又失敗了：${RUN_URL}"
+          else
+            gh issue create --title "更新失敗" --body "update workflow 失敗：${RUN_URL}。恢復正常後會自動關閉這則 issue。"
+          fi
+      - name: close issue after recovery
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          for n in $(gh issue list --state open --author 'app/github-actions' --search 'in:title 更新失敗' --json number --jq '.[].number'); do
+            gh issue close "${n}" --comment "已恢復：${RUN_URL}"
+          done
