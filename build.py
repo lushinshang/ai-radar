@@ -109,7 +109,7 @@ def card(r):
     labels = {key: label for key, label, _ in rules.TAGS}
     badges = "".join(f'<span class="card-tag">{esc(labels[key])}</span>' for key in tag_keys[:2])
     return (f'<article class="card" data-d="{esc(r["date"])}" data-r="{"tw" if info(r["source"])[1] == _TW else "intl"}"'
-            f' data-g="{group_of(r)}" data-t="{" ".join(tag_keys)}">'
+            f' data-g="{group_of(r)}" data-t="{" ".join(tag_keys)}" data-seen="{esc(r.get("seen", ""))}">'
             f'<p class="meta"><span class="src">{esc(r["source"])}</span><time datetime="{esc(r["date"])}">{md(r["date"])}</time></p>'
             f'<a class="title" href="{esc(r["url"])}" target="_blank" rel="noopener noreferrer">{esc(r["title"])}<span class="ext" aria-hidden="true">↗</span></a>'
             f'<div class="card-tags">{badges}</div></article>')
