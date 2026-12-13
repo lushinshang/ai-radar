@@ -330,6 +330,54 @@ def ghtrending(_):
     return out, len(items)
 
 
+def youtube(source, url, now=None):
+    text = get(url, headers={"Accept-Language": "en-US,en"})
+    match = re.search(r"var\s+ytInitialData\s*=\s*", text)
+    if not match:
+        raise ValueError("找不到 ytInitialData")
+    data, _ = json.JSONDecoder().raw_decode(text, match.end())
+    now = (now or dt.datetime.now(TPE)).astimezone(TPE)
+    # 只收 6 天內：超過後頁面只寫「1w ago」之類，換算的日期會比實際晚最多 6 天
+    since = now.date() - dt.timedelta(days=6)
+    units = {"s": 1, "m": 60, "h": 3600, "d": 86400, "w": 604800, "mo": 2592000, "y": 31536000}
+    aliases = {"second": "s", "minute": "m", "hour": "h", "day": "d", "week": "w", "month": "mo", "year": "y"}
+    out, parsed = [], 0
+
+    def visit(node):
+        nonlocal parsed
+        if isinstance(node, list):
+            for item in node:
+                visit(item)
+        elif isinstance(node, dict):
+            model = node.get("lockupViewModel")
+            if isinstance(model, dict) and model.get("contentType") == "LOCKUP_CONTENT_TYPE_VIDEO":
+                metadata = model.get("metadata", {}).get("lockupMetadataViewModel", {})
+                rows = metadata.get("metadata", {}).get("contentMetadataViewModel", {}).get("metadataRows", [])
+                for row in rows:
+                    for part in row.get("metadataParts", []):
+                        value = part.get("text", {}).get("content", "")
+                        m = re.fullmatch(r"(?:Streamed\s+)?(\d+)\s*(mo|[smhdwy]|seconds?|minutes?|hours?|days?|weeks?|months?|years?)\s+ago", value)
+                        if m:
+                            unit = aliases.get(m[2].rstrip("s"), m[2])
+                            date = (now - dt.timedelta(seconds=int(m[1]) * units[unit])).date()
+                            parsed += 1
+                            title, video_id = metadata.get("title", {}).get("content"), model.get("contentId")
+                            if date >= since and title and video_id:
+                                link = "https://www.youtube.com/watch?v=" + video_id
+                                out.append(rec(source, date.isoformat(), title, link))
+                            break
+                    else:
+                        continue
+                    break
+            for value in node.values():
+                visit(value)
+
+    visit(data)
+    if not parsed:
+        raise ValueError("YouTube 頁面讀不到有相對時間的影片")
+    return out, parsed
+
+
 def hfpapers(_):
     today = dt.datetime.now(TPE).date()
     out, parsed = [], 0
@@ -435,10 +483,16 @@ BLUESKY = (
     ("bsky_audreyt", "唐鳳（Bluesky）", "https://bsky.app/profile/audreyt.org/rss"),
 )
 
+YOUTUBE = (
+    ("yt_hungyi", "李宏毅（YouTube）", "https://www.youtube.com/@HungyiLeeNTU/videos?hl=en&gl=US"),
+    ("yt_vivian", "陳縕儂（YouTube）", "https://www.youtube.com/@VivianMiuLab/videos?hl=en&gl=US"),
+)
+
 
 # 名稱 -> (類別, 函式)
 SOURCES = {key: ("news", rss(name, url, general)) for key, name, url, general in FEEDS}
 SOURCES.update({key: ("news", lambda a, name=name, url=url: bluesky(name, url)) for key, name, url in BLUESKY})
+SOURCES.update({key: ("news", lambda a, name=name, url=url: youtube(name, url)) for key, name, url in YOUTUBE})
 SOURCES.update({
     "ghtrending": ("news", ghtrending),
     "hfpapers": ("papers", hfpapers),

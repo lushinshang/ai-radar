@@ -43,6 +43,38 @@ NEWS = {"kind": "news", "id": "https://a/1", "date": "2026-12-01", "source": "s"
 
 
 class Pipeline(unittest.TestCase):
+    def test_youtube_channels_and_relative_dates(self):
+        fixture = read(os.path.join(ROOT, "tests", "fixtures", "youtube.html"))
+        now = dt.datetime(2026, 12, 13, 2, 0, tzinfo=collect.TPE)
+        with patch.object(collect, "get", return_value=fixture) as get:
+            collect_youtube = collect.youtube
+            for key, name, url in collect.YOUTUBE:
+                kind, fn = collect.SOURCES[key]
+                with patch.object(collect, "youtube", wraps=lambda source, page: collect_youtube(source, page, now)):
+                    rows, parsed = fn(None)
+                self.assertEqual((kind, parsed), ("news", 4))
+                self.assertEqual([(r["title"], r["date"]) for r in rows],
+                                 [("今天的影片", "2026-12-12"), ("三天前", "2026-12-10")])
+                self.assertEqual(rows[0]["url"], "https://www.youtube.com/watch?v=vid00000001")
+                self.assertTrue(all(r["source"] == name for r in rows))
+                get.assert_called_with(url, headers={"Accept-Language": "en-US,en"})
+
+            for value, expected in (("5 hours ago", "2026-12-12"), ("3 days ago", "2026-12-10"),
+                                    ("6 days ago", "2026-12-07"), ("7d ago", None),
+                                    ("1 minute ago", "2026-12-13"), ("1s ago", "2026-12-13"),
+                                    ("1 year ago", None), ("6 months ago", None)):
+                get.return_value = fixture.replace("5h ago", value)
+                rows, parsed = collect.youtube("S", "u", now)
+                self.assertEqual(parsed, 4)
+                first = next((r for r in rows if r["title"] == "今天的影片"), None)
+                self.assertEqual(first["date"] if first else None, expected, value)
+            get.return_value = fixture.replace("5h ago", "LIVE").replace("Streamed 3d ago", "Upcoming").replace("1w ago", "LIVE").replace("6mo ago", "Upcoming")
+            with self.assertRaises(ValueError):
+                collect.youtube("S", "u", now)
+            get.return_value = "<html></html>"
+            with self.assertRaises(ValueError):
+                collect.youtube("S", "u", now)
+
     def test_aisi_cards(self):
         class FixedDateTime(dt.datetime):
             @classmethod
