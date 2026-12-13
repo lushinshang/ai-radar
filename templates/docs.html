@@ -25,15 +25,15 @@
   <div class="scroll"><table><thead><tr><th>來源</th><th>分類</th><th>地區</th><th>取得方式</th><th>狀態</th><th>最後成功</th><th>最新一則</th></tr></thead><tbody>{{ROWS}}</tbody></table></div>
   <h2>收錄規則</h2>
   <ul>
-    <li>AI 專門的來源整個收；綜合性來源只收標題命中 AI 關鍵字者。</li>
-    <li>中央社每天最多 3 則，不收只提到輝達或算力的標題。</li>
-    <li>AI Incident Database 依週彙整。</li>
+    <li>AI 專門的來源整個收；綜合性來源只收標題命中 AI 關鍵字者（並排除太陽黑子等非 AI 離題詞）。</li>
+    <li>中央社每天最多 3 則（不收只提到輝達或算力的標題）；科技新報僅收 AI 分類。</li>
+    <li>AI Incident Database 在首頁收為專屬「AI 事件週彙整」分類，不混入預設時間軸。</li>
     <li>RSS／Atom 來源每次只取近 14 天；Simon Willison 只收長文。</li>
-    <li>Hugging Face Daily Papers 只收票數 10 以上；GitHub Trending 只收 AI 相關並排除成人內容，日期為首次收到日。</li>
+    <li>Hugging Face Daily Papers 只收票數 10 以上（預設帶「研究」標籤）；GitHub Trending 只收 AI 相關並排除成人內容（預設帶「開源」標籤），日期為首次收到日。</li>
     <li>YouTube 只收 6 天內的影片，日期由相對時間換算；Bluesky 以貼文前 80 字當標題。</li>
-    <li>社群貼文：X 存本文前 80 字，Reddit 用原標題。Apify 抓的三個帳號只收英文、不含回覆。</li>
+    <li>社群貼文：X 存本文前 80 字、Bluesky 與 X 皆移除 t.co 短網址並依詞邊界截斷；Reddit 用原標題。Apify 抓的三個帳號只收英文、不含回覆。</li>
     <li>部分來源會擋自動程式的主機位址而顯示「本次失敗」，本站不繞過，沿用舊資料。</li>
-    <li>同一件事的多則報導不合併；資料匯出時會去除重複項目。</li>
+    <li>網址移除 utm_* 追蹤參數，同一件事的多則報導不合併；資料匯出時會去除重複項目。</li>
     <li>標籤與分類只依標題用字與來源，不代表對內容的判斷。</li>
     <li>資安人沒有發布日，顯示本站首次收到的日期。</li>
     <li>資料自 2026-12-11 起。規則全文：{{RULES}}</li>
