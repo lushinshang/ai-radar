@@ -17,7 +17,7 @@ from zoneinfo import ZoneInfo
 import rules
 
 BASE = ("id", "date", "source", "title", "url")
-FIELDS = {"news": BASE + ("seen",)}
+FIELDS = {"news": BASE + ("seen",), "papers": BASE + ("seen", "upvotes")}
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(ROOT, "data")
 DATE = re.compile(r"\d{4}-\d\d-\d\d", re.ASCII)
@@ -116,7 +116,8 @@ def capped(rows):
 
 
 def merge(incoming):
-    fresh, ids = {}, {}
+    fresh = {kind: {} for kind in FIELDS}
+    ids = {kind: {} for kind in FIELDS}
     latest = (dt.datetime.now(ZoneInfo("Asia/Taipei")).date() + dt.timedelta(days=1)).isoformat()  # 更晚的是來源寫錯
     for path in sorted(glob.glob(os.path.join(incoming, "*.jsonl"))):
         for r in load(path):
@@ -131,14 +132,14 @@ def merge(incoming):
                 continue
             if row["date"] < START or row["date"] > latest:
                 continue
-            put(fresh, ids, row)
-    return store(fresh) if fresh else 0
+            put(fresh[r["kind"]], ids[r["kind"]], row)
+    return sum(store(rows, kind) for kind, rows in fresh.items() if rows)
 
 
-def store(fresh):
+def store(fresh, kind="news"):
     """併進各月檔，只寫有變動的檔案。回傳新增筆數。"""
     rows, ids, before, existing = {}, {}, {}, []
-    for path in sorted(glob.glob(os.path.join(DATA, "news", "*.jsonl"))):
+    for path in sorted(glob.glob(os.path.join(DATA, kind, "*.jsonl"))):
         before[path] = load(path)
         existing.extend(before[path])
     # 無 seen 舊列優先、其次依最早 seen／日期／id 排序，確保重複合併結果確定且不補 seen
@@ -155,7 +156,7 @@ def store(fresh):
     added = len(set(rows) - known)
     months = {}
     for r in rows.values():
-        months.setdefault(os.path.join(DATA, "news", r["date"][:7] + ".jsonl"), []).append(r)
+        months.setdefault(os.path.join(DATA, kind, r["date"][:7] + ".jsonl"), []).append(r)
     for path in sorted(set(before) | set(months)):
         after = sorted(months.get(path, []), key=lambda r: (r["date"], r["id"]))
         if not after:

@@ -251,6 +251,36 @@ def technews(_):
     return list({r["id"]: r for r in a + b}.values()), n1 + n2  # 同一篇兩邊都有時以 AI 分類為準
 
 
+def hfpapers(_):
+    today = dt.datetime.now(TPE).date()
+    out, parsed = [], 0
+    for offset in range(7):
+        date = (today - dt.timedelta(days=offset)).isoformat()
+        url = f"https://huggingface.co/api/daily_papers?date={date}&limit=100"
+        try:
+            items = json.loads(get(url))
+        except urllib.error.HTTPError as e:
+            if e.code == 400:
+                continue
+            raise
+        if not isinstance(items, list):
+            raise ValueError("daily papers 回應不是陣列")
+        for item in items:
+            paper = item["paper"]
+            votes = paper["upvotes"]
+            title = " ".join(paper["title"].split())
+            paper_id = paper["id"]
+            if not isinstance(votes, int) or isinstance(votes, bool) or not title or not paper_id:
+                raise ValueError("daily papers 欄位格式不符")
+            parsed += 1
+            if votes >= 10:
+                link = f"https://huggingface.co/papers/{paper_id}"
+                out.append(rec("HF Daily Papers", date, title, link, upvotes=votes))
+    if not parsed:
+        raise ValueError("daily papers 沒有任何論文")
+    return out, parsed
+
+
 def informationsecurity(_):
     """資安人：沒有 RSS 也沒有日期。只讀首頁一頁（robots 未禁止），不碰任何文章頁；日期用首次收到的日子。"""
     page = "https://www.informationsecurity.com.tw/main/index.aspx"
@@ -331,6 +361,7 @@ BLUESKY = (
 SOURCES = {key: ("news", rss(name, url, general)) for key, name, url, general in FEEDS}
 SOURCES.update({key: ("news", lambda a, name=name, url=url: bluesky(name, url)) for key, name, url in BLUESKY})
 SOURCES.update({
+    "hfpapers": ("papers", hfpapers),
     "openai_dev": ("news", openai_dev),
     "anthropic": ("news", anthropic),
     "technews": ("news", technews),

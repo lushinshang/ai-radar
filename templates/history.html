@@ -25,7 +25,7 @@
 <script>
 const $ = id => document.getElementById(id);
 const norm = t => t.toLowerCase().replace(/臺/g, '台');
-let rows = [], limit = 100, seq = 0;
+let rows = [], limit = 100, seq = 0, manifest = {};
 function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; }
 function card(r) {
   const c = el('article', 'card'), meta = el('p', 'meta'), a = el('a', 'title', r.title);
@@ -44,18 +44,23 @@ function render() {
 async function load() {
   const mine = ++seq;
   try {
-    const r = await fetch(`data/news/${$('month').value}.jsonl`);
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    const text = await r.text();
+    const month = $('month').value;
+    const texts = await Promise.all(['news', 'papers'].filter(kind => (manifest[kind] || []).includes(month)).map(async kind => {
+      const r = await fetch(`data/${kind}/${month}.jsonl`);
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.text();
+    }));
     if (mine !== seq) return;
-    rows = text.split('\n').filter(Boolean).map(l => JSON.parse(l)).sort((a, b) => b.date.localeCompare(a.date));
+    rows = texts.flatMap(text => text.split('\n').filter(Boolean).map(l => JSON.parse(l))).sort((a, b) => b.date.localeCompare(a.date));
     limit = 100;
     render();
   } catch (e) { if (mine === seq) { $('count').textContent = `讀取失敗：${e.message}`; $('list').replaceChildren(); } }
 }
 fetch('data/manifest.json').then(r => r.json()).then(m => {
-  $('month').replaceChildren(...m.news.slice().reverse().map(x => el('option', '', x)));
-  if (m.news.length) load(); else $('count').textContent = '目前沒有資料。';
+  manifest = m;
+  const months = [...new Set([...(m.news || []), ...(m.papers || [])])].sort().reverse();
+  $('month').replaceChildren(...months.map(x => el('option', '', x)));
+  if (months.length) load(); else $('count').textContent = '目前沒有資料。';
 }).catch(() => $('count').textContent = '目前沒有資料。');
 $('month').onchange = load;
 $('q').oninput = () => { limit = 100; render(); };

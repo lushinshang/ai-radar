@@ -20,11 +20,12 @@ TPE = ZoneInfo("Asia/Taipei")
 HOME_DAYS = 14  # 首頁列出最近幾天；更早的到歷史查詢頁
 INCIDENTS = "AI Incident Database"  # 只做週彙整，不混進新聞清單
 
-GROUPS = (("official", "官方與研究"), ("media", "國際媒體"), ("tw", "臺灣媒體"), ("blog", "部落格與社群"), ("safety", "安全與治理"))
+GROUPS = (("official", "官方與研究"), ("papers", "論文"), ("media", "國際媒體"), ("tw", "臺灣媒體"), ("blog", "部落格與社群"), ("safety", "安全與治理"))
 _TW, _GL = "臺灣", "國際"
 _RSS, _MAP, _WEB = "RSS／Atom", "網站地圖", "解析網頁"
 # 來源代號 -> (分類, 地區, 取得方式)。新增來源要登記這張表，測試會比對 collect.SOURCES
 SOURCE_INFO = {
+    "hfpapers": ("papers", _GL, "JSON API"),
     **{k: ("official", _GL, _RSS) for k in ("openai", "deepmind", "googleai", "gresearch", "msresearch", "nvidia", "huggingface", "awsml")},
     "openai_dev": ("official", _GL, _WEB), "anthropic": ("official", _GL, _WEB),
     **{k: ("media", _GL, _RSS) for k in ("mittr", "techcrunch", "ieee", "techxplore", "verge", "arstechnica", "wired")},
@@ -39,7 +40,7 @@ SOURCE_INFO = {
 NAMES = {key: name for key, name, _, _ in collect.FEEDS}
 NAMES.update({key: name for key, name, _ in collect.BLUESKY})
 NAMES.update({"openai_dev": "OpenAI Developers", "anthropic": "Anthropic", "technews": "科技新報", "ithome": "iThome",
-              "isec": "資安人", "cna": "中央社"})
+              "isec": "資安人", "cna": "中央社", "hfpapers": "HF Daily Papers"})
 ALIASES = {"科技新報 AI": "technews"}  # 同一個收集器產出的另一個顯示名稱
 KEY_OF = {**{name: key for key, name in NAMES.items()}, **ALIASES}
 
@@ -50,7 +51,7 @@ def esc(s):
 
 def load(data):
     rows = []
-    for path in sorted(glob.glob(os.path.join(data, "news", "*.jsonl"))):
+    for path in sorted(p for kind in ("news", "papers") for p in glob.glob(os.path.join(data, kind, "*.jsonl"))):
         with open(path, encoding="utf-8") as f:
             rows += [json.loads(line) for line in f if line.strip()]
     return sorted(rows, key=lambda r: (r["date"], r.get("seen", ""), r["id"]), reverse=True)

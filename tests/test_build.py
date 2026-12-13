@@ -1,5 +1,7 @@
 import os
+import json
 import sys
+import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -27,6 +29,17 @@ def built(rows):
 
 
 class Build(unittest.TestCase):
+    def test_load_includes_papers_and_registers_group(self):
+        with tempfile.TemporaryDirectory() as d:
+            for kind, source in (("news", "OpenAI"), ("papers", "HF Daily Papers")):
+                os.mkdir(os.path.join(d, kind))
+                with open(os.path.join(d, kind, "2020-01.jsonl"), "w", encoding="utf-8") as f:
+                    f.write(json.dumps({**NEWS, "date": "2020-01-01", "source": source}) + "\n")
+            rows = build.load(d)
+            self.assertEqual({r["source"] for r in rows}, {"OpenAI", "HF Daily Papers"})
+            self.assertIn('id="g-papers"', build.group_html(rows))
+            self.assertEqual(build.info("HF Daily Papers"), ("papers", "國際", "JSON API"))
+
     def test_every_source_is_registered(self):
         self.assertEqual(set(collect.SOURCES), set(build.SOURCE_INFO))
         self.assertEqual(set(collect.SOURCES), set(build.NAMES))

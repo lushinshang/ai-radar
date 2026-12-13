@@ -43,6 +43,52 @@ NEWS = {"kind": "news", "id": "https://a/1", "date": "2026-12-01", "source": "s"
 
 
 class Pipeline(unittest.TestCase):
+    def test_hf_papers_seven_days_and_errors(self):
+        class FixedDateTime(dt.datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return cls(2020, 1, 7, tzinfo=tz)
+
+        fixture = read(os.path.join(ROOT, "tests", "fixtures", "hf_papers.json"))
+        def response(url):
+            if "2020-01-07" in url:
+                raise collect.urllib.error.HTTPError(url, 400, "not ready", {}, None)
+            return fixture if "2020-01-06" in url else "[]"
+
+        with patch.object(collect.dt, "datetime", FixedDateTime), patch.object(collect, "get", side_effect=response) as get:
+            kind, fn = collect.SOURCES["hfpapers"]
+            rows, parsed = fn(None)
+            self.assertEqual((kind, parsed, len(rows)), ("papers", 3, 2))
+            self.assertEqual([r["upvotes"] for r in rows], [42, 10])
+            self.assertEqual((rows[0]["title"], rows[0]["date"], rows[0]["url"]),
+                             ("A Popular Paper", "2020-01-06", "https://huggingface.co/papers/2612.00001"))
+            self.assertEqual([c.args[0] for c in get.call_args_list],
+                             [f"https://huggingface.co/api/daily_papers?date=2020-01-{day:02d}&limit=100" for day in range(7, 0, -1)])
+        with patch.object(collect, "get", return_value="[]"):
+            self.assertRaises(ValueError, collect.hfpapers, None)
+        error = collect.urllib.error.HTTPError("url", 500, "error", {}, None)
+        with patch.object(collect, "get", side_effect=error):
+            self.assertRaises(collect.urllib.error.HTTPError, collect.hfpapers, None)
+
+    def test_papers_and_news_export_separately(self):
+        d = sandbox()
+        paper_url = "https://huggingface.co/papers/2612.00001"
+        paper = {"kind": "papers", "id": paper_url, "url": paper_url, "date": "2020-01-06",
+                 "source": "HF Daily Papers", "title": "A Popular Paper", "upvotes": 42}
+        put(d, [{**NEWS, "date": "2020-01-06"}, paper])
+        result = run(d, "export.py", "incoming")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("新增 2 筆", result.stdout)
+        paths = [os.path.join(d, "data", kind, "2020-01.jsonl") for kind in ("news", "papers")]
+        first = [read(path) for path in paths]
+        self.assertEqual(json.loads(first[1])["upvotes"], 42)
+        self.assertEqual(run(d, "export.py", "incoming").returncode, 0)
+        self.assertEqual(first, [read(path) for path in paths])
+        self.assertEqual(check.check(os.path.join(d, "data")), [])
+        put(d, [{**NEWS, "date": "2020-01-06"}])
+        self.assertEqual(run(d, "export.py", "incoming").returncode, 0)
+        self.assertEqual(first, [read(path) for path in paths])
+
     def test_openai_dev_blog_infers_year_from_order(self):
         today = dt.datetime.now(collect.TPE).date()
         def card(slug, d, title):

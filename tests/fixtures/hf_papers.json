@@ -1,0 +1,38 @@
+[
+ {
+  "publishedAt": "2026-12-09T00:00:00.000Z",
+  "title": "A Popular\n Paper",
+  "summary": "x",
+  "paper": {
+   "id": "2612.00001",
+   "title": "A Popular\n Paper",
+   "upvotes": 42,
+   "submittedOnDailyAt": "2026-12-11T00:00:00.000Z",
+   "summary": "x"
+  }
+ },
+ {
+  "publishedAt": "2026-12-09T00:00:00.000Z",
+  "title": "Exactly Ten",
+  "summary": "x",
+  "paper": {
+   "id": "2612.00002",
+   "title": "Exactly Ten",
+   "upvotes": 10,
+   "submittedOnDailyAt": "2026-12-11T00:00:00.000Z",
+   "summary": "x"
+  }
+ },
+ {
+  "publishedAt": "2026-12-09T00:00:00.000Z",
+  "title": "Nine Votes",
+  "summary": "x",
+  "paper": {
+   "id": "2612.00003",
+   "title": "Nine Votes",
+   "upvotes": 9,
+   "submittedOnDailyAt": "2026-12-11T00:00:00.000Z",
+   "summary": "x"
+  }
+ }
+]
