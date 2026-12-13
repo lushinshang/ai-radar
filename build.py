@@ -35,12 +35,13 @@ SOURCE_INFO = {
                                         "latentspace", "mollick", "dwarkesh", "importai", "marcus", "zvi", "aihero", "hn", "bsky_mollick", "bsky_mitchell")},
     "ihower": ("blog", _TW, _RSS), "israynot": ("blog", _TW, _RSS), "bsky_audreyt": ("blog", _TW, _RSS),
     "ghtrending": ("open", _GL, _WEB),
+    "aisi": ("safety", _GL, _WEB),
     **{k: ("safety", _GL, _RSS) for k in ("cais", "embracethered", "thn", "unit42", "nist", "owasp_genai", "alignment", "aiid")},
     "trendtw": ("safety", _TW, _RSS),
 }
 NAMES = {key: name for key, name, _, _ in collect.FEEDS}
 NAMES.update({key: name for key, name, _ in collect.BLUESKY})
-NAMES.update({"openai_dev": "OpenAI Developers", "anthropic": "Anthropic", "technews": "科技新報", "ithome": "iThome",
+NAMES.update({"openai_dev": "OpenAI Developers", "aisi": "UK AI Security Institute", "anthropic": "Anthropic", "technews": "科技新報", "ithome": "iThome",
               "isec": "資安人", "cna": "中央社", "hfpapers": "HF Daily Papers", "ghtrending": "GitHub Trending"})
 ALIASES = {"科技新報 AI": "technews"}  # 同一個收集器產出的另一個顯示名稱
 KEY_OF = {**{name: key for key, name in NAMES.items()}, **ALIASES}

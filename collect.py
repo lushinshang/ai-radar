@@ -8,6 +8,7 @@ import argparse
 import datetime as dt
 import email.utils
 import html
+from html.parser import HTMLParser
 import json
 import os
 import re
@@ -99,6 +100,64 @@ def openai_dev(_, days=60):
     if not out:
         raise ValueError("開發者部落格讀不到任何文章，版面可能改了")
     return [r for r in out.values() if r["date"] >= since.isoformat()], len(out)
+
+
+class AisiCards(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.cards, self.card, self.div_depth, self.field = [], None, 0, None
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "div":
+            if self.card is None and "work-card-wrapper" in attrs.get("class", "").split():
+                self.card, self.div_depth = {}, 0
+            if self.card is not None:
+                self.div_depth += 1
+        if self.card is not None:
+            if tag == "a" and re.fullmatch(r"/blog/[^/?#]+/?", attrs.get("href", "")):
+                self.card.setdefault("href", attrs["href"].rstrip("/"))
+            if attrs.get("fs-list-field") in ("title", "date"):
+                self.field = (attrs["fs-list-field"], tag)
+                self.card.setdefault(self.field[0], "")
+
+    def handle_endtag(self, tag):
+        if self.card is None:
+            return
+        if self.field and tag == self.field[1]:
+            self.field = None
+        if tag == "div":
+            self.div_depth -= 1
+            if not self.div_depth:
+                self.cards.append(self.card)
+                self.card = None
+
+    def handle_data(self, data):
+        if self.card is not None and self.field:
+            self.card[self.field[0]] += data
+
+
+def aisi(_, days=60):
+    parser = AisiCards()
+    parser.feed(get("https://www.aisi.gov.uk/blog"))
+    if not parser.cards:
+        raise ValueError("部落格讀不到任何卡片")
+    missing = sum(not c.get("title", "").strip() or not c.get("date", "").strip() for c in parser.cards)
+    if missing > len(parser.cards) / 2:
+        raise ValueError("部落格多數卡片缺標題或日期")
+    since = (dt.datetime.now(TPE).date() - dt.timedelta(days=days)).isoformat()
+    out = {}
+    for c in parser.cards:
+        title, date, href = " ".join(c.get("title", "").split()), c.get("date", "").strip(), c.get("href")
+        if not title or not date or not href:
+            continue
+        try:
+            date = dt.datetime.strptime(date, "%b %d, %Y").date().isoformat()
+        except ValueError:
+            continue
+        url = "https://www.aisi.gov.uk" + href
+        out.setdefault(url, rec("UK AI Security Institute", date, title, url))
+    return [r for r in out.values() if r["date"] >= since], len(out)
 
 
 def anthropic(_, days=60):
@@ -384,6 +443,7 @@ SOURCES.update({
     "ghtrending": ("news", ghtrending),
     "hfpapers": ("papers", hfpapers),
     "openai_dev": ("news", openai_dev),
+    "aisi": ("news", aisi),
     "anthropic": ("news", anthropic),
     "technews": ("news", technews),
     "ithome": ("news", ithome),

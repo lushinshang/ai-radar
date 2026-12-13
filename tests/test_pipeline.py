@@ -43,6 +43,31 @@ NEWS = {"kind": "news", "id": "https://a/1", "date": "2026-12-01", "source": "s"
 
 
 class Pipeline(unittest.TestCase):
+    def test_aisi_cards(self):
+        class FixedDateTime(dt.datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return cls(2026, 12, 13, tzinfo=tz)
+
+        fixture = read(os.path.join(ROOT, "tests", "fixtures", "aisi.html"))
+        with patch.object(collect.dt, "datetime", FixedDateTime), patch.object(collect, "get", return_value=fixture) as get:
+            kind, fn = collect.SOURCES["aisi"]
+            rows, parsed = fn(None)
+            get.assert_called_once_with("https://www.aisi.gov.uk/blog")
+            self.assertEqual((kind, parsed), ("news", 2))
+            self.assertEqual([(r["title"], r["date"], r["url"], r["source"]) for r in rows], [
+                ("First post & findings", "2026-12-10", "https://www.aisi.gov.uk/blog/first-post", "UK AI Security Institute"),
+                ("Second post", "2026-12-08", "https://www.aisi.gov.uk/blog/second-post", "UK AI Security Institute"),
+            ])
+            self.assertEqual(fn(None, days=3)[1], 2)
+            self.assertEqual([r["date"] for r in fn(None, days=3)[0]], ["2026-12-10"])
+            get.return_value = "<html></html>"
+            self.assertRaises(ValueError, fn, None)
+            get.return_value = fixture.replace('fs-list-field="date"', 'fs-list-field="missing"', 2)
+            self.assertRaises(ValueError, fn, None)
+            get.return_value = fixture.replace('fs-list-field="title"', 'fs-list-field="missing"', 1)
+            self.assertEqual(fn(None)[1], 2)
+
     def test_hf_papers_seven_days_and_errors(self):
         class FixedDateTime(dt.datetime):
             @classmethod
