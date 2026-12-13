@@ -45,7 +45,7 @@ async function load() {
   const mine = ++seq;
   try {
     const month = $('month').value;
-    const texts = await Promise.all(['news', 'papers'].filter(kind => (manifest[kind] || []).includes(month)).map(async kind => {
+    const texts = await Promise.all(['news', 'papers', 'social'].filter(kind => (manifest[kind] || []).includes(month)).map(async kind => {
       const r = await fetch(`data/${kind}/${month}.jsonl`);
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       return r.text();
@@ -58,7 +58,7 @@ async function load() {
 }
 fetch('data/manifest.json').then(r => r.json()).then(m => {
   manifest = m;
-  const months = [...new Set([...(m.news || []), ...(m.papers || [])])].sort().reverse();
+  const months = [...new Set([...(m.news || []), ...(m.papers || []), ...(m.social || [])])].sort().reverse();
   $('month').replaceChildren(...months.map(x => el('option', '', x)));
   if (months.length) load(); else $('count').textContent = '目前沒有資料。';
 }).catch(() => $('count').textContent = '目前沒有資料。');

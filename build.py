@@ -60,7 +60,7 @@ def esc(s):
 
 def load(data):
     rows = []
-    for path in sorted(p for kind in ("news", "papers") for p in glob.glob(os.path.join(data, kind, "*.jsonl"))):
+    for path in sorted(p for kind in ("news", "papers", "social") for p in glob.glob(os.path.join(data, kind, "*.jsonl"))):
         with open(path, encoding="utf-8") as f:
             rows += [json.loads(line) for line in f if line.strip()]
     return sorted(rows, key=lambda r: (r["date"], r.get("seen", ""), r["id"]), reverse=True)
@@ -85,20 +85,46 @@ def card(r):
             f'<a class="title" href="{esc(r["url"])}" target="_blank" rel="noopener noreferrer">{esc(r["title"])}</a></article>')
 
 
+def day_html(rows):
+    """依日期收合，新到舊。"""
+    days = {}
+    for r in rows:
+        days.setdefault(r["date"], []).append(r)
+    return "".join(
+        f'<details class="day"><summary><span>{md(d)}</span><span class="n">{len(v)}</span></summary>'
+        f'<div class="cards">{"".join(map(card, v))}</div></details>'
+        for d, v in sorted(days.items(), reverse=True))
+
+
+def cards_html(rows):
+    return f'<div class="cards">{"".join(map(card, rows))}</div>' if rows else ""
+
+
+def people_html(rows):
+    """依 handle 收合（最近有貼文的排前面），轉推另外收在該人底下。rows 須已由新到舊排好。"""
+    people = {}
+    for r in rows:
+        people.setdefault(r["handle"], []).append(r)
+    out = []
+    for handle, mine in people.items():
+        own = [r for r in mine if not r["title"].startswith("RT @")]
+        rts = [r for r in mine if r["title"].startswith("RT @")]
+        sub = (f'<details class="day"><summary><span>轉推</span><span class="n">{len(rts)}</span></summary>'
+               f'{cards_html(rts)}</details>') if rts else ""
+        out.append(f'<details class="day"><summary><span>{esc(handle)}</span><span class="n">{len(mine)}</span></summary>'
+                   f'{cards_html(own)}{sub}</details>')
+    return "".join(out)
+
+
 def group_html(rows):
-    """分類 -> 日期兩層收合。"""
+    """分類 -> 日期兩層收合；社群是分類 -> 人（-> 轉推）。"""
     out = []
     for key, label in GROUPS:
-        mine = [r for r in rows if info(r["source"])[0] == key]
+        # 有 handle 的就是社群貼文：Reddit 的 source 名稱來自 feed，不一定登記過
+        mine = [r for r in rows if ("social" if "handle" in r else info(r["source"])[0]) == key]
         if not mine:
             continue
-        days = {}
-        for r in mine:
-            days.setdefault(r["date"], []).append(r)
-        inner = "".join(
-            f'<details class="day"><summary><span>{md(d)}</span><span class="n">{len(v)}</span></summary>'
-            f'<div class="cards">{"".join(map(card, v))}</div></details>'
-            for d, v in sorted(days.items(), reverse=True))
+        inner = people_html(mine) if key == "social" else day_html(mine)
         out.append(f'<details class="group" id="g-{key}"><summary><h2>{label}</h2><span class="n">{len(mine)}</span></summary>{inner}</details>')
     return "".join(out) or '<p class="empty">目前沒有資料。</p>'
 
@@ -203,7 +229,7 @@ def main():
             "TAG_CSS": tag_css, "ANCHORS": anchors, "CHIPS": chips, "FILTERBARS": bars,
             "TOTAL": str(len(home)), "TODAY": str(sum(r["date"] == today.isoformat() for r in home)),
             "SOURCES": str(len(collect.SOURCES)), "DAYS": str(HOME_DAYS),
-            "GROUPNAV": "".join(f'<a class="pill" href="#g-{k}">{v}</a>' for k, v in GROUPS if k != "social"),
+            "GROUPNAV": "".join(f'<a class="pill" href="#g-{k}">{v}</a>' for k, v in GROUPS),
             "GROUPS": group_html(news), "INCIDENTS": incidents_html([r for r in home if r["source"] == INCIDENTS]),
         },
         "history.html": {},

@@ -54,12 +54,35 @@ class Build(unittest.TestCase):
             self.assertEqual(build.KEY_OF[f"X（@{handle}）"], "osint_x")
         for subreddit in ("LocalLLaMA", "MachineLearning"):
             self.assertEqual(build.KEY_OF[f"Reddit r/{subreddit}"], "osint_reddit")
-        self.assertNotIn('href="#g-social"', built([])("index.html"))
+        self.assertIn('href="#g-social"', built([])("index.html"))
         with tempfile.TemporaryDirectory() as d:
             os.mkdir(os.path.join(d, "social"))
             with open(os.path.join(d, "social", "2026-12.jsonl"), "w", encoding="utf-8") as f:
                 f.write(json.dumps(NEWS) + "\n")
-            self.assertEqual(build.load(d), [])
+            self.assertEqual(build.load(d), [NEWS])
+
+    def test_social_is_grouped_by_person_with_retweets_folded(self):
+        older = (build.dt.date.fromisoformat(TODAY) - build.dt.timedelta(days=1)).isoformat()
+        x = {"kind": "social", "source": "X（@karpathy）", "handle": "@karpathy"}
+        page = built([{**x, "title": "ZZOLD", "date": older}, {**x, "title": "RT @a: ZZRT"}, {**x, "title": "ZZNEW"},
+                      {"kind": "social", "source": "Reddit r/NewSub", "handle": "r/NewSub", "title": "RT @b: ZZONLYRT"},
+                      {"title": "ZZNEWS", "source": "OpenAI"}])
+        index = page("index.html")
+        social = index.split('id="g-social"')[1].split("</main>")[0]
+        self.assertNotIn("ZZNEWS", social)
+        karpathy = social.split("<span>@karpathy</span>")[1].split("<span>r/NewSub</span>")[0]
+        self.assertTrue(karpathy.startswith('<span class="n">3</span>'))
+        own, rts = karpathy.split("<span>轉推</span>")
+        self.assertLess(own.index("ZZNEW"), own.index("ZZOLD"))
+        self.assertNotIn("ZZRT", own)
+        self.assertIn("ZZRT", rts)
+        self.assertIn('<span>r/NewSub</span><span class="n">1</span></summary><details class="day">', social)
+        self.assertNotIn(" open", social.split("<article")[0])
+        self.assertIn(f"<span>{build.md(TODAY)}</span>", index.split('id="g-official"')[1].split('id="g-social"')[0])
+        # apply() 會更新每個 summary 的 .n，少一個就整段 JS 中斷
+        summaries = build.re.findall(r"<summary>.*?</summary>", index)
+        self.assertTrue(summaries and all('class="n"' in s for s in summaries))
+        self.assertIn("'social'", page("history.html"))
 
     def test_schedule_times_from_cron(self):
         self.assertEqual(build.schedule_times("- cron: '0 23 * * *' # x\n- cron: '30 3 * * *'"), ["07:00", "11:30"])

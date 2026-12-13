@@ -36,6 +36,7 @@ nav,.chips,.tools{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
 main{padding:16px 0 8px}
 details.group{border:1px solid var(--hairline);border-radius:12px;background:var(--surface);margin:0 0 12px;padding:0 12px}
 details.day{border-top:1px solid var(--soft)}
+details.day details.day{margin-left:18px}
 summary{display:flex;align-items:center;gap:10px;cursor:pointer;padding:12px 0;list-style:none}
 summary::-webkit-details-marker{display:none}
 summary::before{content:"▸";color:var(--accent)}
