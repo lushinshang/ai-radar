@@ -66,7 +66,7 @@ for (const card of cards) {
   const period = card.dataset.d === taipeiToday ? 0 : card.dataset.d === taipeiYesterday ? 1 : 2;
   sections[period].querySelector('.cards').append(card);
 }
-document.querySelector('#today strong').textContent = cards.filter(c => c.dataset.d === taipeiToday).length;
+document.querySelector('#today strong').textContent = cards.filter(c => c.dataset.d === taipeiToday && c.dataset.g !== 'incidents').length;
 try {
   const key = 'ai_radar_last_visit', previous = localStorage.getItem(key);
   const time = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Taipei', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now);
@@ -82,7 +82,21 @@ try {
 } catch (e) { /* 儲存空間不可用時，仍保留其他功能。 */ }
 let region = '', group = '', today = false, tag = '', source = '';
 const sourceSelect = document.getElementById('sourceSelect'), tagSelect = document.getElementById('tagSelect');
-for (const a of $$('[data-tag]')) tagSelect.add(new Option(`${a.getAttribute('aria-label').split('，')[0]} (${a.querySelector('.n').textContent})`, a.dataset.tag));
+const tagMeta = $$('[data-tag]').map(a => ({ key: a.dataset.tag, label: a.getAttribute('aria-label').split('，')[0] }));
+function tagOptions(word) {
+  const counts = new Map();
+  for (const card of cards) {
+    const ok = (!today || card.dataset.d === taipeiToday) && (group ? card.dataset.g === group : card.dataset.g !== 'incidents') && (!region || card.dataset.r === region) && (!word || searchCache.get(card).includes(word)) && (!source || card.querySelector('.src').textContent === source);
+    if (!ok) continue;
+    for (const t of card.dataset.t.split(' ')) if (t) counts.set(t, (counts.get(t) || 0) + 1);
+  }
+  tagSelect.replaceChildren(new Option('全部主題', ''));
+  for (const { key, label } of tagMeta) {
+    const n = counts.get(key) || 0;
+    if (n || key === tag) tagSelect.add(new Option(`${label} (${n})`, key));
+  }
+  tagSelect.value = tag;
+}
 function sourceOptions() {
   sourceSelect.replaceChildren(new Option('全部來源', ''));
   for (const button of $$('[data-group]').filter(b => b.dataset.group && (!group || b.dataset.group === group))) {
@@ -125,9 +139,9 @@ function restoreURL() {
   expanded.clear(); expandedSources.clear();
 }
 function apply() {
-  sourceOptions();
-  tagSelect.value = tag;
   const word = norm(q.value);
+  sourceOptions();
+  tagOptions(word);
   let shown = 0;
   for (const section of sections) {
     const matches = [], sources = new Map();
@@ -145,8 +159,11 @@ function apply() {
     shown += matches.length;
     let eligible = 0;
     for (const c of matches) {
-      const sourceCards = sources.get(sourceKey(c));
-      if (sourceCards.indexOf(c) >= 3 && !expandedSources.has(sourceKey(c))) continue;
+      const key = sourceKey(c), sourceCards = sources.get(key);
+      if (sourceCards.indexOf(c) >= 3) {
+        c.hidden = !expandedSources.has(key);
+        continue;
+      }
       eligible++;
       c.hidden = eligible > 5 && !expanded.has(section);
     }
@@ -155,7 +172,7 @@ function apply() {
       const button = document.createElement('button');
       button.type = 'button'; button.className = 'source-more';
       button.textContent = `${sourceCards[0].querySelector('.src').textContent} 還有 ${sourceCards.length - 3} 則`;
-      button.onclick = () => { expandedSources.add(key); expanded.add(section); apply(); sourceCards[3].querySelector('.title').focus({ preventScroll: true }); };
+      button.onclick = () => { expandedSources.add(key); apply(); sourceCards[3]?.querySelector('.title')?.focus({ preventScroll: true }); };
       sourceCards[2].after(button);
     }
     section.hidden = !matches.length;

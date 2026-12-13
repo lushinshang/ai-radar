@@ -244,7 +244,8 @@ def main():
     since = (today - dt.timedelta(days=HOME_DAYS - 1)).isoformat()
     rows = load(a.data)
     home = [r for r in rows if since <= r["date"] <= today.isoformat()]
-    anchors, chips, tag_css = tag_parts(home)
+    news = [r for r in home if r["source"] != INCIDENTS]
+    anchors, chips, tag_css = tag_parts(news)
     times = schedule_times(read(".github", "workflows", "update.yml"))
     repo = a.repo
     takedown = (f'內容有誤或需要下架，請<a href="https://github.com/{esc(repo)}/issues">開 GitHub issue</a>，7 天內處理。'
@@ -254,8 +255,8 @@ def main():
     pages = {
         "index.html": {
             "TAG_CSS": tag_css, "ANCHORS": anchors, "CHIPS": chips,
-            "TOTAL": str(len(home)), "TODAY": str(sum(r["date"] == today.isoformat() for r in home)),
-            "SOURCES": str(len(collect.SOURCES)), "RANGE": range_label(home, today),
+            "TOTAL": str(len(news)), "TODAY": str(sum(r["date"] == today.isoformat() for r in news)),
+            "SOURCES": str(len(collect.SOURCES)), "RANGE": range_label(news, today),
             "GROUPNAV": "".join(f'<button type="button" data-group="{k}" aria-pressed="false">{v}</button>' for k, v in (*GROUPS, ("incidents", "AI 事件週彙整"))),
             "TIMELINE": timeline_html(home, today),
         },

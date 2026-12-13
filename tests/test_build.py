@@ -113,6 +113,14 @@ class Build(unittest.TestCase):
                          "window.addEventListener('popstate'", 'html.js .chips{display:none}'):
             self.assertIn(fragment, page)
         self.assertIn('data-tag="dev"', page)
+        self.assertIn('function tagOptions(word)', page)
+        self.assertNotIn('expandedSources.add(key); expanded.add(section)', page)
+
+    def test_total_and_today_exclude_incidents(self):
+        page = built([{"title": "AI news", "source": "OpenAI"},
+                      {"title": "Incident 1", "source": build.INCIDENTS}])("index.html")
+        self.assertIn('<button type="button" id="today" aria-pressed="false"><span>今日</span><strong>1</strong></button>', page)
+        self.assertIn('<strong>1</strong></div>', page)
 
     def test_date_range_label(self):
         today = build.dt.date.fromisoformat(TODAY)
