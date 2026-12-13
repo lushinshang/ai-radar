@@ -68,7 +68,7 @@ def clean(s):
 
 
 def tag(block, name):
-    m = re.search(rf"<{name}[^>]*>(.*?)</{name}>", block, re.S)
+    m = re.search(rf"<{name}(?:\s[^>]*)?>(.*?)</{name}>", block, re.S)  # 標籤名要完整：p 不能命中 <path>
     return clean(m.group(1)) if m else ""
 
 
@@ -142,11 +142,8 @@ def aisi(_, days=60):
     parser.feed(get("https://www.aisi.gov.uk/blog"))
     if not parser.cards:
         raise ValueError("部落格讀不到任何卡片")
-    missing = sum(not c.get("title", "").strip() or not c.get("date", "").strip() for c in parser.cards)
-    if missing > len(parser.cards) / 2:
-        raise ValueError("部落格多數卡片缺標題或日期")
     since = (dt.datetime.now(TPE).date() - dt.timedelta(days=days)).isoformat()
-    out = {}
+    out, valid = {}, 0
     for c in parser.cards:
         title, date, href = " ".join(c.get("title", "").split()), c.get("date", "").strip(), c.get("href")
         if not title or not date or not href:
@@ -155,8 +152,11 @@ def aisi(_, days=60):
             date = dt.datetime.strptime(date, "%b %d, %Y").date().isoformat()
         except ValueError:
             continue
+        valid += 1
         url = "https://www.aisi.gov.uk" + href
         out.setdefault(url, rec("UK AI Security Institute", date, title, url))
+    if valid < len(parser.cards) / 2:
+        raise ValueError("部落格多數卡片缺標題、連結或日期")
     return [r for r in out.values() if r["date"] >= since], len(out)
 
 
@@ -274,16 +274,17 @@ def bluesky(source, url, days=14):
     if not items:
         raise ValueError("RSS 沒有任何 <item>")
     since = (dt.datetime.now(TPE).date() - dt.timedelta(days=days)).isoformat()
-    out, valid = {}, 0
+    out, valid, described = {}, 0, 0
     for it in items:
         u, d = tag(it, "link"), feed_date(tag(it, "pubDate"))
         if not u.startswith("http") or not d:
             continue
         valid += 1
         t = tag(it, "description")
+        described += bool(t)
         if t and d >= since:
             out[u] = rec(source, d, t[:80] + ("…" if len(t) > 80 else ""), u)
-    if valid < len(items) / 2:
+    if valid < len(items) / 2 or not described:
         raise ValueError(f"RSS 格式可能改了：{len(items)} 項只讀得到 {valid} 項")
     return list(out.values()), len(items)
 
@@ -316,17 +317,20 @@ def ghtrending(_):
     if not items:
         raise ValueError("Trending 沒有任何 repo")
     today = dt.datetime.now(TPE).date().isoformat()
-    out = []
+    out, valid = [], 0
     for item in items:
         heading = re.search(r"<h2\b[^>]*>(.*?)</h2>", item, re.S)
         link = re.search(r'<a\b[^>]*\bhref=["\'](/[^/"\']+/[^/"\']+?)/?["\']', heading[1]) if heading else None
         if not link:
             continue
+        valid += 1
         title = html.unescape(link[1]).lstrip("/")
         description = tag(item, "p")
         if rules.AI.search(re.sub(r"[-_/]", " ", title) + " " + description) and not rules.ADULT.search(title + " " + description):
             url = "https://github.com/" + title
             out.append(rec("GitHub Trending", today, title, url))
+    if valid < len(items) / 2:
+        raise ValueError(f"Trending 版面可能改了：{len(items)} 項只讀得到 {valid} 項")
     return out, len(items)
 
 
@@ -341,10 +345,10 @@ def youtube(source, url, now=None):
     since = now.date() - dt.timedelta(days=6)
     units = {"s": 1, "m": 60, "h": 3600, "d": 86400, "w": 604800, "mo": 2592000, "y": 31536000}
     aliases = {"second": "s", "minute": "m", "hour": "h", "day": "d", "week": "w", "month": "mo", "year": "y"}
-    out, parsed = [], 0
+    out, parsed, videos = [], 0, 0
 
     def visit(node):
-        nonlocal parsed
+        nonlocal parsed, videos
         if isinstance(node, list):
             for item in node:
                 visit(item)
@@ -352,17 +356,20 @@ def youtube(source, url, now=None):
             model = node.get("lockupViewModel")
             if isinstance(model, dict) and model.get("contentType") == "LOCKUP_CONTENT_TYPE_VIDEO":
                 metadata = model.get("metadata", {}).get("lockupMetadataViewModel", {})
+                videos += 1
+                title, video_id = metadata.get("title", {}).get("content"), model.get("contentId")
                 rows = metadata.get("metadata", {}).get("contentMetadataViewModel", {}).get("metadataRows", [])
                 for row in rows:
                     for part in row.get("metadataParts", []):
-                        value = part.get("text", {}).get("content", "")
-                        m = re.fullmatch(r"(?:Streamed\s+)?(\d+)\s*(mo|[smhdwy]|seconds?|minutes?|hours?|days?|weeks?|months?|years?)\s+ago", value)
+                        value = (part.get("text") or {}).get("content", "")
+                        m = re.fullmatch(r"(?:(?:Streamed(?:\s+live)?|Premiered)\s+)?(\d+)\s*(mo|[smhdwy]|seconds?|minutes?|hours?|days?|weeks?|months?|years?)\s+ago", value)
                         if m:
                             unit = aliases.get(m[2].rstrip("s"), m[2])
                             date = (now - dt.timedelta(seconds=int(m[1]) * units[unit])).date()
+                            if not (isinstance(title, str) and title and isinstance(video_id, str) and video_id):
+                                break
                             parsed += 1
-                            title, video_id = metadata.get("title", {}).get("content"), model.get("contentId")
-                            if date >= since and title and video_id:
+                            if date >= since:
                                 link = "https://www.youtube.com/watch?v=" + video_id
                                 out.append(rec(source, date.isoformat(), title, link))
                             break
@@ -373,7 +380,7 @@ def youtube(source, url, now=None):
                 visit(value)
 
     visit(data)
-    if not parsed:
+    if not parsed or parsed < videos / 2:
         raise ValueError("YouTube 頁面讀不到有相對時間的影片")
     return out, parsed
 
