@@ -223,6 +223,23 @@ def source_rows(data_dir, rows):
 
 
 
+def usage_html(data_dir):
+    """說明頁的 Apify 餘額與用量；還沒查到過就不顯示。"""
+    try:
+        with open(os.path.join(data_dir, "status.json"), encoding="utf-8") as f:
+            u = json.load(f)["apify_x"]["usage"]
+        used = float(u["used"])
+        if isinstance(u.get("limit"), (int, float)):
+            limit = float(u["limit"])
+            balance = f"剩餘 <strong>US${max(0.0, limit - used):.3f}</strong>（已用 US${used:.3f}／每月額度 US${limit:.2f}）"
+        else:
+            balance = f"本期已用 US${used:.3f}"
+        return (f"<h2>Apify 餘額</h2><p>{balance}；目前累積上限 US${float(u['cap']):.2f}"
+                f"（週期開始起每天 US$0.16，超過就暫停抓取）。週期 {esc(u['start'])} 至 {esc(u['end'])}，查詢時間 {esc(u['at'])}（臺北）。</p>")
+    except (FileNotFoundError, KeyError, TypeError, ValueError):
+        return ""
+
+
 def read(*parts):
     with open(os.path.join(ROOT, *parts), encoding="utf-8") as f:
         return f.read()
@@ -265,6 +282,7 @@ def main():
             "SOURCE_MAP": json.dumps({name: [info(name)[0], "tw" if info(name)[1] == _TW else "intl"] for name in KEY_OF}, ensure_ascii=True).replace("<", "\\u003c"),
         },
         "docs.html": {
+            "USAGE": usage_html(a.data),
             "TIMES": "、".join(times), "COUNT": str(len(collect.SOURCES)),
             "ROWS": "".join("<tr>" + "".join(f"<td>{esc(c)}</td>" for c in row) + "</tr>" for row in source_rows(a.data, rows)),
             "RULES": (f'<a href="https://github.com/{esc(repo)}/blob/main/rules.py">rules.py</a>' if repo else "rules.py"),

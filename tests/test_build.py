@@ -122,6 +122,14 @@ class Build(unittest.TestCase):
         self.assertIn('<button type="button" id="today" aria-pressed="false"><span>今日</span><strong>1</strong></button>', page)
         self.assertIn('<strong>1</strong></div>', page)
 
+    def test_docs_shows_apify_balance_when_present(self):
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "status.json"), "w", encoding="utf-8") as f:
+                json.dump({"apify_x": {"usage": {"used": 0.25, "limit": 5, "cap": 0.48, "start": "2026-12-11", "end": "2027-01-10", "at": "2026-12-13 23:57"}}}, f)
+            html = build.usage_html(d)
+            self.assertIn("<h2>Apify 餘額</h2>", html)
+            self.assertIn("剩餘 <strong>US$4.750</strong>（已用 US$0.250／每月額度 US$5.00）", html)
+
     def test_date_range_label(self):
         today = build.dt.date.fromisoformat(TODAY)
         self.assertEqual(build.range_label([{"date": TODAY}], today), today.strftime("%m/%d 起"))
