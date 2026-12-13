@@ -32,6 +32,8 @@ class Parsers(unittest.TestCase):
     def test_changed_layout_raises(self):
         cases = (
             (fixture("gh_trending.html").replace("<h2", "<h3").replace("</h2>", "</h3>"), collect.ghtrending, (None,)),
+            (fixture("gh_trending.html").replace("<p ", "<div ").replace("</p>", "</div>"), collect.ghtrending, (None,)),
+            (fixture("hf_papers.json"), collect.hfpapers, (None,)),  # 每個查詢日都回同一天＝?date= 失效
             (fixture("youtube.html").replace('"contentId"', '"videoId"'), collect.youtube, ("S", "u", NOW)),
             (fixture("youtube.html").replace('"title": {"content"', '"title": {"runs"'), collect.youtube, ("S", "u", NOW)),
             (fixture("aisi.html").replace('href="/blog/', 'href="/research/'), collect.aisi, (None,)),

@@ -110,7 +110,7 @@ class Pipeline(unittest.TestCase):
         def response(url):
             if "2020-01-07" in url:
                 raise collect.urllib.error.HTTPError(url, 400, "not ready", {}, None)
-            return fixture if "2020-01-06" in url else "[]"
+            return fixture.replace("2026-12-11", "2020-01-06") if "2020-01-06" in url else "[]"
 
         with patch.object(collect.dt, "datetime", FixedDateTime), patch.object(collect, "get", side_effect=response) as get:
             kind, fn = collect.SOURCES["hfpapers"]

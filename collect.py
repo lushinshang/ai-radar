@@ -317,7 +317,7 @@ def ghtrending(_):
     if not items:
         raise ValueError("Trending 沒有任何 repo")
     today = dt.datetime.now(TPE).date().isoformat()
-    out, valid = [], 0
+    out, valid, described = [], 0, 0
     for item in items:
         heading = re.search(r"<h2\b[^>]*>(.*?)</h2>", item, re.S)
         link = re.search(r'<a\b[^>]*\bhref=["\'](/[^/"\']+/[^/"\']+?)/?["\']', heading[1]) if heading else None
@@ -326,10 +326,11 @@ def ghtrending(_):
         valid += 1
         title = html.unescape(link[1]).lstrip("/")
         description = tag(item, "p")
+        described += bool(description)
         if rules.AI.search(re.sub(r"[-_/]", " ", title) + " " + description) and not rules.ADULT.search(title + " " + description):
             url = "https://github.com/" + title
             out.append(rec("GitHub Trending", today, title, url))
-    if valid < len(items) / 2:
+    if valid < len(items) / 2 or not described:  # 篩選靠描述，整頁都沒有＝改版
         raise ValueError(f"Trending 版面可能改了：{len(items)} 項只讀得到 {valid} 項")
     return out, len(items)
 
@@ -401,6 +402,8 @@ def hfpapers(_):
             raise ValueError("daily papers 回應不是陣列")
         for item in items:
             paper = item["paper"]
+            if str(paper.get("submittedOnDailyAt", ""))[:10] != date:  # ?date= 失效會讓舊日期永久寫錯
+                raise ValueError("daily papers 回應的日期與查詢不符")
             votes = paper["upvotes"]
             title = " ".join(paper["title"].split())
             paper_id = paper["id"]
