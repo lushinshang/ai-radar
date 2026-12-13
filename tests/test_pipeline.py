@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -182,6 +183,37 @@ class Pipeline(unittest.TestCase):
         self.assertEqual(rows[0]["title"], "ATT&CK version 20.1")
         rows, _ = self.feed_from("thn.xml")
         self.assertTrue(all(r["url"].startswith("https://") for r in rows))
+
+    def test_bluesky_feed(self):
+        class FixedDateTime(dt.datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return cls(2026, 12, 13, tzinfo=tz)
+
+        fixture = read(os.path.join(ROOT, "tests", "fixtures", "bsky.xml"))
+        with patch.object(collect.dt, "datetime", FixedDateTime), patch.object(collect, "get", return_value=fixture) as get:
+            for key, name, url in collect.BLUESKY:
+                kind, fn = collect.SOURCES[key]
+                rows, parsed = fn(None)
+                self.assertEqual((kind, parsed, len(rows)), ("news", 3, 2))
+                self.assertEqual((rows[0]["source"], rows[0]["date"]), (name, "2026-12-13"))
+                self.assertEqual(rows[0]["title"], 'First line about AI "agents", long enough to be cut off because it keeps going w…')
+                self.assertEqual(rows[1]["title"], "短貼文")
+                get.assert_called_with(url)
+            rows, parsed = collect.bluesky("S", "u", days=1)
+            self.assertEqual((parsed, len(rows)), (3, 1))
+
+            item = '<item><link>https://x</link><description>' + 'x' * 80 + '</description><pubDate>12 Dec 2026 18:45 +0000</pubDate></item>'
+            get.return_value = item
+            self.assertEqual(collect.bluesky("S", "u")[0][0]["title"], 'x' * 80)
+            get.return_value = item + '<item><description>缺連結</description></item>'
+            self.assertEqual(collect.bluesky("S", "u")[1], 2)
+            get.return_value += '<item><link>https://x/2</link><description>缺日期</description></item>'
+            with self.assertRaises(ValueError):
+                collect.bluesky("S", "u")
+            get.return_value = '<rss></rss>'
+            with self.assertRaises(ValueError):
+                collect.bluesky("S", "u")
 
     def test_gzip_body_is_decoded_even_if_not_requested(self):
         self.assertEqual(collect.decode(gzip.compress("<item>中文</item>".encode())), "<item>中文</item>")

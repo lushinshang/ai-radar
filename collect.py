@@ -210,6 +210,25 @@ def feed(source, url, keep=None, days=14):
     return list(out.values()), total
 
 
+def bluesky(source, url, days=14):
+    items = re.findall(r"<item\b[^>]*>.*?</item>", get(url), re.S)
+    if not items:
+        raise ValueError("RSS 沒有任何 <item>")
+    since = (dt.datetime.now(TPE).date() - dt.timedelta(days=days)).isoformat()
+    out, valid = {}, 0
+    for it in items:
+        u, d = tag(it, "link"), feed_date(tag(it, "pubDate"))
+        if not u.startswith("http") or not d:
+            continue
+        valid += 1
+        t = tag(it, "description")
+        if t and d >= since:
+            out[u] = rec(source, d, t[:80] + ("…" if len(t) > 80 else ""), u)
+    if valid < len(items) / 2:
+        raise ValueError(f"RSS 格式可能改了：{len(items)} 項只讀得到 {valid} 項")
+    return list(out.values()), len(items)
+
+
 def ithome(_):
     items = re.findall(r"<item>(.*?)</item>", get("https://www.ithome.com.tw/rss"), re.S)
     if not items:
@@ -301,8 +320,16 @@ def rss(name, url, general):
     return lambda a: feed(name, url, rules.AI if general else None)
 
 
+BLUESKY = (
+    ("bsky_mollick", "Ethan Mollick（Bluesky）", "https://bsky.app/profile/emollick.bsky.social/rss"),
+    ("bsky_mitchell", "Melanie Mitchell（Bluesky）", "https://bsky.app/profile/melaniemitchell.bsky.social/rss"),
+    ("bsky_audreyt", "唐鳳（Bluesky）", "https://bsky.app/profile/audreyt.org/rss"),
+)
+
+
 # 名稱 -> (類別, 函式)
 SOURCES = {key: ("news", rss(name, url, general)) for key, name, url, general in FEEDS}
+SOURCES.update({key: ("news", lambda a, name=name, url=url: bluesky(name, url)) for key, name, url in BLUESKY})
 SOURCES.update({
     "openai_dev": ("news", openai_dev),
     "anthropic": ("news", anthropic),
