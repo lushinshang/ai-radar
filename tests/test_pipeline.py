@@ -429,6 +429,17 @@ class Pipeline(unittest.TestCase):
         got = [json.loads(l)["id"] for l in read(month).splitlines()]
         self.assertEqual(got, ["https://c/1", "https://c/2", "https://c/3", "https://c/5"])
 
+    def test_technews_daily_cap_holds_across_runs(self):
+        d = sandbox()
+        row = lambda i, day: {**NEWS, "id": f"https://a/{i}", "url": f"https://a/{i}", "source": "科技新報 AI", "date": day}
+        put(d, [row(i, "2026-12-12") for i in range(8)])
+        self.assertEqual(run(d, "export.py", "incoming").returncode, 0)
+        put(d, [row(i, "2026-12-12") for i in range(12)] + [row(20, "2026-12-13")])
+        self.assertEqual(run(d, "export.py", "incoming").returncode, 0)
+        rows = self.stored(d)
+        self.assertEqual(sum(r["date"] == "2026-12-12" for r in rows), 10)
+        self.assertEqual(sum(r["date"] == "2026-12-13" for r in rows), 1)
+
     def test_general_sources_filtered_and_chip_only_titles_skipped(self):
         def site(t):
             return f"<url><loc>https://c/{len(t)}</loc><news:title>{t}</news:title><news:publication_date>2026-12-12T08:00:00+08:00</news:publication_date></url>"

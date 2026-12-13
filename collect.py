@@ -491,10 +491,9 @@ def ithome(_):
 
 
 def technews(_):
-    """科技新報：全站 feed 只留 AI 標題；AI 分類整個收。"""
-    a, n1 = feed("科技新報", "https://technews.tw/feed/", rules.AI)
-    b, n2 = feed("科技新報 AI", "https://technews.tw/category/ai/feed/")
-    return list({r["id"]: r for r in a + b}.values()), n1 + n2  # 同一篇兩邊都有時以 AI 分類為準
+    """科技新報 AI 分類排除離題與成人內容。"""
+    rows, total = feed("科技新報 AI", "https://technews.tw/category/ai/feed/")
+    return [r for r in rows if rules.relevant(r["title"]) and not rules.ADULT.search(r["title"])], total
 
 
 def ghtrending(_):
@@ -643,7 +642,6 @@ FEEDS = (
     ("mollick", "One Useful Thing", "https://www.oneusefulthing.org/feed", False),
     ("dwarkesh", "Dwarkesh Podcast", "https://www.dwarkesh.com/feed", False),
     ("importai", "Import AI", "https://jack-clark.net/feed/", False),
-    ("marcus", "Marcus on AI", "https://garymarcus.substack.com/feed", False),
     ("zvi", "Zvi Mowshowitz", "https://thezvi.wordpress.com/feed/", False),
     ("cais", "Center for AI Safety", "https://newsletter.safe.ai/feed", False),
     ("embracethered", "Embrace The Red", "https://embracethered.com/blog/index.xml", False),

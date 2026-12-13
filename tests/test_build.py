@@ -43,6 +43,10 @@ class Build(unittest.TestCase):
     def test_every_source_is_registered(self):
         self.assertEqual(set(collect.SOURCES), set(build.SOURCE_INFO))
         self.assertEqual(set(collect.SOURCES), set(build.NAMES))
+        self.assertNotIn("marcus", collect.SOURCES)
+        self.assertNotIn("marcus", build.SOURCE_INFO)
+        self.assertEqual(build.info("科技新報"), build.info("科技新報 AI"))
+        self.assertEqual(build.info("科技新報 AI"), build.SOURCE_INFO["technews"])
         self.assertEqual(build.info("GitHub Trending"), ("open", "國際", "解析網頁"))
         self.assertEqual(build.info("UK AI Security Institute"), ("safety", "國際", "解析網頁"))
         self.assertEqual(build.info("李宏毅（YouTube）"), ("blog", "臺灣", "解析網頁"))

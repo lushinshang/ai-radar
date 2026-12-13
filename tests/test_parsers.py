@@ -31,6 +31,20 @@ NOW = dt.datetime(2026, 12, 13, 2, 0, tzinfo=collect.TPE)
 
 
 class Parsers(unittest.TestCase):
+    def test_technews_ai_feed_filters_titles(self):
+        today = dt.datetime.now(collect.TPE).date().isoformat()
+        titles = ["科技產業新消息", "太陽黑子引發磁能爆發", "AI 研究太陽黑子", "AI 色情內容"]
+        xml = "<rss><channel>" + "".join(
+            f"<item><title>{title}</title><link>https://technews.tw/{i}</link><pubDate>{today}T00:00:00+08:00</pubDate></item>"
+            for i, title in enumerate(titles)
+        ) + "</channel></rss>"
+        with patch.object(collect, "get", return_value=xml) as get:
+            rows, total = collect.technews(None)
+        get.assert_called_once_with("https://technews.tw/category/ai/feed/")
+        self.assertEqual(total, 4)
+        self.assertEqual([r["title"] for r in rows], [titles[0], titles[2]])
+        self.assertTrue(all(r["source"] == "科技新報 AI" for r in rows))
+
     def test_osint_sources(self):
         data = json.loads(fixture("osint_feed.json"))
         data["items"][2]["source_metadata"]["handle"] = "andrewyng"

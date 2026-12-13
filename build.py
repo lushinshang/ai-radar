@@ -32,7 +32,7 @@ SOURCE_INFO = {
     **{k: ("tw", _TW, _RSS) for k in ("technews", "ithome", "techorange")},
     "cna": ("tw", _TW, _MAP), "isec": ("tw", _TW, _WEB),
     **{k: ("blog", _GL, _RSS) for k in ("simonw", "karpathy", "raschka", "interconnects", "lilian", "hamel", "eugeneyan",
-                                        "latentspace", "mollick", "dwarkesh", "importai", "marcus", "zvi", "aihero", "hn", "bsky_mollick", "bsky_mitchell")},
+                                        "latentspace", "mollick", "dwarkesh", "importai", "zvi", "aihero", "hn", "bsky_mollick", "bsky_mitchell")},
     "ihower": ("blog", _TW, _RSS), "israynot": ("blog", _TW, _RSS), "bsky_audreyt": ("blog", _TW, _RSS),
     "yt_hungyi": ("blog", _TW, _WEB), "yt_vivian": ("blog", _TW, _WEB),
     "apify_x": ("social", _GL, "Apify"),
