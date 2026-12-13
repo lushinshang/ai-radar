@@ -11,6 +11,8 @@ from unittest.mock import patch
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
+import build  # noqa: E402
+import check  # noqa: E402
 import collect  # noqa: E402
 import export  # noqa: E402
 
@@ -147,6 +149,22 @@ class Parsers(unittest.TestCase):
             with self.assertRaises(ValueError):
                 collect.apify_x(None)
         self.assertEqual(collect.feed_date("Sat Dec 12 02:26:32 +0000 2026"), "2026-12-12")
+
+    def test_apify_usage_reaches_status_page(self):
+        limits = json.dumps({"data": {"current": {"monthlyUsageUsd": 9.5}, "limits": {"maxMonthlyUsageUsd": 5},
+                             "monthlyUsageCycle": {"startAt": dt.datetime.now(dt.timezone.utc).date().isoformat(), "endAt": "2027-01-10T00:00:00Z"}}})
+        with tempfile.TemporaryDirectory() as d, patch.object(collect, "APIFY_DATA", d), patch.dict(os.environ, {"APIFY_TOKEN": "secret_token"}), contextlib.redirect_stdout(io.StringIO()):
+            incoming, data = os.path.join(d, "in"), os.path.join(d, "data")
+            with patch.object(collect, "get", return_value=limits), patch.object(sys, "argv", ["collect.py", "--out", incoming, "--only", "apify_x"]):
+                collect.main()  # 超過預算也要記下用量
+            with patch.object(export, "DATA", data):
+                export.update_status(incoming)
+            page = build.usage_html(data)
+            self.assertIn("US$9.500／每月額度 US$5.00", page)
+            self.assertIn("2027-01-10", page)
+            self.assertNotIn("secret_token", page)
+            self.assertEqual(check.check(data), [])
+            self.assertEqual(build.usage_html(incoming + "x"), "")
 
     def test_apify_mostly_unreadable_account_fails(self):
         limits = json.dumps({"data": {"current": {"monthlyUsageUsd": 0}, "monthlyUsageCycle": {"startAt": dt.datetime.now(dt.timezone.utc).date().isoformat()}}})

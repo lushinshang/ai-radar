@@ -370,6 +370,9 @@ APIFY_LIMITS = "https://api.apify.com/v2/users/me/limits"
 APIFY_ACTOR = "https://api.apify.com/v2/acts/kaitoeasyapi~twitter-x-data-tweet-scraper-pay-per-result-cheapest/run-sync-get-dataset-items?maxItems=20&timeout=150"
 
 
+APIFY_USAGE = {}  # 最近一次查到的帳號用量，寫進 status.json 給網站說明頁
+
+
 def apify_since(handle):
     latest = dt.date(2026, 12, 10)
     for path in glob.glob(os.path.join(APIFY_DATA, "social", "*.jsonl")):
@@ -390,12 +393,18 @@ def apify_x(_):
         raise ValueError("APIFY_TOKEN 缺少或格式不正確")
     headers = {"Authorization": "Bearer " + token}
     rows, succeeded = [], 0
+    APIFY_USAGE.clear()
     for handle in APIFY_HANDLES:
         try:
             limits = json.loads(get(APIFY_LIMITS, headers=headers, tries=1))["data"]
             used = float(limits["current"]["monthlyUsageUsd"])
             start = dt.date.fromisoformat(limits["monthlyUsageCycle"]["startAt"][:10])
             days = max(1, min(30, (dt.datetime.now(dt.timezone.utc).date() - start).days + 1))
+            if math.isfinite(used) and used >= 0:
+                APIFY_USAGE.update(at=dt.datetime.now(TPE).strftime("%Y-%m-%d %H:%M"), used=round(used, 4),
+                                   cap=round(days * 0.16, 2), start=start.isoformat(),
+                                   end=str(limits["monthlyUsageCycle"].get("endAt", ""))[:10],
+                                   limit=(limits.get("limits") or {}).get("maxMonthlyUsageUsd"))
             if not math.isfinite(used) or used < 0 or used >= days * 0.16:
                 raise ValueError("預算不足")
         except Exception as e:  # noqa: BLE001 — 預算無法確認時停止
@@ -698,6 +707,8 @@ def main():
             code = f"HTTP {e.code}" if isinstance(e, urllib.error.HTTPError) else type(e).__name__
             status[name] = {"ok": False, "at": now, "error": f"{code}: {e}"[:200]}
         s = status[name]
+        if name == "apify_x" and APIFY_USAGE:
+            s["usage"] = dict(APIFY_USAGE)
         s["seconds"] = round(time.time() - t0, 1)
         print(f"[{name}] " + (f"OK 解析 {s['parsed']} 保留 {s['kept']}" if s["ok"] else f"失敗 {s['error']}")
               + f"（{s['seconds']}s）", flush=True)

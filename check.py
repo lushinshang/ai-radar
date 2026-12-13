@@ -12,7 +12,7 @@ from rules import LEAK
 
 MAX_LEN = 300
 MAX_URL = 600  # 網址（也是 id）可以比標題長
-STATUS_FIELDS = {"ok", "at", "last_ok", "parsed", "kept", "error", "seconds", "low", "usual"}
+STATUS_FIELDS = {"ok", "at", "last_ok", "parsed", "kept", "error", "seconds", "low", "usual", "usage"}
 
 
 def check(root):

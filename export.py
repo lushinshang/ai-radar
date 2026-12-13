@@ -189,6 +189,8 @@ def update_status(incoming):
             cur.pop("error", None)
         else:
             cur["error"] = s["error"].split(":")[0]  # 公開頁只放錯誤類型
+        if "usage" in s:  # 只有 apify_x 有；這次沒查到就保留上次的
+            cur["usage"] = s["usage"]
         status[name] = cur
     os.makedirs(DATA, exist_ok=True)
     with open(out, "w", encoding="utf-8") as f:
