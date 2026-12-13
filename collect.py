@@ -8,6 +8,8 @@ import argparse
 import datetime as dt
 import email.utils
 import html
+import glob
+import math
 from html.parser import HTMLParser
 import json
 import os
@@ -42,7 +44,7 @@ def decode(raw, limit=MAX_BYTES):
     return raw.decode("utf-8-sig", "replace")
 
 
-def get(url, data=None, headers=None, tries=2):
+def get(url, data=None, headers=None, tries=2, timeout=TIMEOUT):
     """失敗一律丟例外，由 main 記到該來源的狀態。"""
     for i in range(tries):
         wait = DELAY - (time.time() - _last[0])
@@ -51,7 +53,7 @@ def get(url, data=None, headers=None, tries=2):
         _last[0] = time.time()
         try:
             req = urllib.request.Request(url, data=data, headers={"User-Agent": UA, **(headers or {})})
-            with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
                 return decode(r.read(MAX_BYTES + 1))
         except urllib.error.HTTPError as e:
             if i == tries - 1 or e.code not in (429, 500, 502, 503, 504):
@@ -358,6 +360,86 @@ def osint_reddit(_, now=None):
     return osint("reddit-ai", now)
 
 
+APIFY_HANDLES = ("thsottiaux", "poteto", "mattpocockuk")
+APIFY_DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
+APIFY_LIMITS = "https://api.apify.com/v2/users/me/limits"
+APIFY_ACTOR = "https://api.apify.com/v2/acts/kaitoeasyapi~twitter-x-data-tweet-scraper-pay-per-result-cheapest/run-sync-get-dataset-items?maxItems=20&timeout=150"
+
+
+def apify_since(handle):
+    latest = dt.date(2026, 12, 10)
+    for path in glob.glob(os.path.join(APIFY_DATA, "social", "*.jsonl")):
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                try:
+                    row = json.loads(line)
+                    if row.get("handle", "").lower() == "@" + handle.lower():
+                        latest = max(latest, dt.date.fromisoformat(row["date"]))
+                except (ValueError, TypeError, KeyError, AttributeError):
+                    continue
+    return max(dt.date(2026, 12, 10), latest - dt.timedelta(days=1)).isoformat()
+
+
+def apify_x(_):
+    token = os.environ.get("APIFY_TOKEN", "").strip()
+    if not re.fullmatch(r"[A-Za-z0-9_\-]+", token):
+        raise ValueError("APIFY_TOKEN 缺少或格式不正確")
+    headers = {"Authorization": "Bearer " + token}
+    rows, succeeded = [], 0
+    for handle in APIFY_HANDLES:
+        try:
+            limits = json.loads(get(APIFY_LIMITS, headers=headers, tries=1))["data"]
+            used = float(limits["current"]["monthlyUsageUsd"])
+            start = dt.date.fromisoformat(limits["monthlyUsageCycle"]["startAt"][:10])
+            days = max(1, min(30, (dt.datetime.now(dt.timezone.utc).date() - start).days + 1))
+            if not math.isfinite(used) or used < 0 or used >= days * 0.16:
+                raise ValueError("預算不足")
+        except Exception as e:  # noqa: BLE001 — 預算無法確認時停止
+            code = f"HTTP {e.code}" if isinstance(e, urllib.error.HTTPError) else type(e).__name__
+            print(f"::warning title=apify_x::預算檢查未通過：{code}")
+            break
+        try:
+            payload = {"searchTerms": [f"from:{handle} -filter:replies since:{apify_since(handle)}"],
+                       "maxItems": 20, "queryType": "Latest", "lang": "en"}
+            items = json.loads(get(APIFY_ACTOR, data=json.dumps(payload).encode("utf-8"),
+                                   headers={**headers, "Content-Type": "application/json"}, tries=1, timeout=180))
+            if not isinstance(items, list):
+                raise ValueError("回應格式不符")
+            if len(items) >= 20:
+                print(f"::warning title=apify_x::@{handle} 的結果可能遭截斷")
+            real, account_rows = 0, []
+            for item in items:
+                if isinstance(item, dict) and (item.get("noResults") is True or item.get("type") == "mock_tweet" or item.get("isReply") is True):
+                    continue
+                real += 1
+                if not isinstance(item, dict):
+                    continue
+                ident, title, published = item.get("id"), item.get("text"), item.get("createdAt")
+                if not isinstance(ident, str) or not ident.strip() or not isinstance(title, str) or not title.strip() or not isinstance(published, str):
+                    continue
+                url = item.get("url") or f"https://x.com/{handle}/status/{ident}"
+                try:
+                    parsed_url = urllib.parse.urlsplit(url)
+                    date = feed_date(published)
+                    if parsed_url.scheme != "https" or parsed_url.netloc.lower() not in ("x.com", "twitter.com") or not date:
+                        continue
+                except (ValueError, TypeError, AttributeError):
+                    continue
+                title = " ".join(title.split())
+                title = title[:80] + ("…" if len(title) > 80 else "")
+                account_rows.append(rec(f"X（@{handle}）", date, title, url, handle="@" + handle))
+            if real and not account_rows:
+                raise ValueError("貼文格式不符")
+            rows.extend(account_rows)
+            succeeded += 1
+        except Exception as e:  # noqa: BLE001 — 保留其他帳號已取得的結果
+            code = f"HTTP {e.code}" if isinstance(e, urllib.error.HTTPError) else type(e).__name__
+            print(f"::warning title=apify_x::@{handle} 收集失敗：{code}")
+    if not succeeded:
+        raise ValueError("Apify 沒有成功收集任何帳號")
+    return rows, succeeded
+
+
 def ithome(_):
     items = re.findall(r"<item>(.*?)</item>", get("https://www.ithome.com.tw/rss"), re.S)
     if not items:
@@ -573,7 +655,7 @@ SOURCES = {key: ("news", rss(name, url, general)) for key, name, url, general in
 SOURCES.update({key: ("news", lambda a, name=name, url=url: bluesky(name, url)) for key, name, url in BLUESKY})
 SOURCES.update({key: ("news", lambda a, name=name, url=url: youtube(name, url)) for key, name, url in YOUTUBE})
 SOURCES.update({
-    "osint_x": ("social", osint_x), "osint_reddit": ("social", osint_reddit),
+    "apify_x": ("social", apify_x), "osint_x": ("social", osint_x), "osint_reddit": ("social", osint_reddit),
     "ghtrending": ("news", ghtrending),
     "hfpapers": ("papers", hfpapers),
     "openai_dev": ("news", openai_dev),

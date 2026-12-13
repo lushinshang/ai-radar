@@ -1,5 +1,7 @@
 """來源改版時要明確失敗，不能靜默回 0 筆。"""
 import datetime as dt
+import contextlib
+import io
 import json
 import tempfile
 import os
@@ -78,6 +80,72 @@ class Parsers(unittest.TestCase):
                 with open(path, encoding="utf-8") as f:
                     self.assertEqual(f.read(), first)
                 self.assertEqual(set(json.loads(first.splitlines()[0])), set(export.FIELDS["social"]))
+
+    def test_apify_collection_and_security(self):
+        today = dt.datetime.now(dt.timezone.utc).date().isoformat()
+        limits = json.dumps({"data": {"current": {"monthlyUsageUsd": 0}, "monthlyUsageCycle": {"startAt": today}}})
+        tweet = {"id": "123", "text": "  測試  " + "a" * 90, "createdAt": "Sat Dec 12 18:26:32 +0000 2026"}
+        calls = []
+        def fake_get(url, **kwargs):
+            calls.append((url, kwargs))
+            if url == collect.APIFY_LIMITS:
+                return limits
+            handle = json.loads(kwargs["data"])["searchTerms"][0].split()[0][5:]
+            if handle == "poteto":
+                raise RuntimeError("secret_token")
+            return json.dumps([{"noResults": True}, {"type": "mock_tweet"}, {"isReply": True}, tweet])
+        with tempfile.TemporaryDirectory() as d, patch.object(collect, "APIFY_DATA", d), patch.dict(os.environ, {"APIFY_TOKEN": " secret_token "}), patch.object(collect, "get", side_effect=fake_get), contextlib.redirect_stdout(io.StringIO()) as output:
+            rows, parsed = collect.apify_x(None)
+            self.assertEqual(parsed, 2)
+            self.assertEqual(len(rows), 2)
+            self.assertEqual(rows[0]["date"], "2026-12-13")
+            self.assertEqual(rows[0]["id"], "https://x.com/thsottiaux/status/123")
+            self.assertEqual(len(rows[0]["title"]), 81)
+            self.assertNotIn("secret_token", output.getvalue())
+            for url, kwargs in calls:
+                self.assertNotIn("secret_token", url)
+                self.assertEqual(kwargs["headers"]["Authorization"], "Bearer secret_token")
+                self.assertEqual(kwargs["tries"], 1)
+                if url == collect.APIFY_ACTOR:
+                    self.assertEqual(kwargs["timeout"], 180)
+            os.makedirs(os.path.join(d, "social"))
+            with open(os.path.join(d, "social", "test.jsonl"), "w", encoding="utf-8") as f:
+                f.write(json.dumps({"handle": "@thsottiaux", "date": "2026-12-15"}) + "\n")
+            self.assertEqual(collect.apify_since("thsottiaux"), "2026-12-14")
+            self.assertEqual(collect.apify_since("poteto"), "2026-12-10")
+
+    def test_apify_gate_and_token(self):
+        with tempfile.TemporaryDirectory() as d, patch.object(collect, "APIFY_DATA", d), patch.object(collect, "get") as get, contextlib.redirect_stdout(io.StringIO()):
+            with patch.dict(os.environ, {"APIFY_TOKEN": "bad\nsecret"}):
+                with self.assertRaises(ValueError) as error:
+                    collect.apify_x(None)
+                self.assertNotIn("bad", str(error.exception))
+            with patch.dict(os.environ, {"APIFY_TOKEN": "valid"}):
+                get.return_value = "{}"
+                with self.assertRaises(ValueError):
+                    collect.apify_x(None)
+                self.assertEqual(get.call_count, 1)
+
+    def test_apify_empty_results_and_status_secrecy(self):
+        limits = json.dumps({"data": {"current": {"monthlyUsageUsd": 0}, "monthlyUsageCycle": {"startAt": dt.datetime.now(dt.timezone.utc).date().isoformat()}}})
+        with tempfile.TemporaryDirectory() as d, patch.object(collect, "APIFY_DATA", d), patch.dict(os.environ, {"APIFY_TOKEN": "secret_token"}), contextlib.redirect_stdout(io.StringIO()) as output:
+            with patch.object(collect, "get", side_effect=lambda url, **kwargs: limits if url == collect.APIFY_LIMITS else '[{"noResults": true}, {"isReply": true}]'):
+                self.assertEqual(collect.apify_x(None), ([], 3))
+            out = os.path.join(d, "out")
+            with patch.object(collect, "get", side_effect=RuntimeError("secret_token")), patch.object(sys, "argv", ["collect.py", "--out", out, "--only", "apify_x"]):
+                self.assertEqual(collect.main(), 1)
+            with open(os.path.join(out, "status.json"), encoding="utf-8") as f:
+                self.assertNotIn("secret_token", f.read())
+            self.assertNotIn("secret_token", output.getvalue())
+
+    def test_apify_invalid_items_and_empty_results(self):
+        limits = json.dumps({"data": {"current": {"monthlyUsageUsd": 0}, "monthlyUsageCycle": {"startAt": dt.datetime.now(dt.timezone.utc).date().isoformat()}}})
+        def fake_get(url, **kwargs):
+            return limits if url == collect.APIFY_LIMITS else json.dumps([{"id": "1", "text": "x", "createdAt": "Sat Dec 12 02:26:32 +0000 2026", "url": "https://evil.example/"}])
+        with tempfile.TemporaryDirectory() as d, patch.object(collect, "APIFY_DATA", d), patch.dict(os.environ, {"APIFY_TOKEN": "valid"}), patch.object(collect, "get", side_effect=fake_get), contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaises(ValueError):
+                collect.apify_x(None)
+        self.assertEqual(collect.feed_date("Sat Dec 12 02:26:32 +0000 2026"), "2026-12-12")
 
     def test_svg_path_is_not_read_as_description(self):
         page = fixture("gh_trending.html").replace('aria-label="Sponsor @acme">Sponsor', 'aria-label="Sponsor @acme"><svg><path d="M8 0"></path></svg>Copilot')

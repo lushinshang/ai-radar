@@ -30,6 +30,8 @@ jobs:
           python-version: '3.13'
       - run: python3 -m unittest discover -s tests -v
       - id: collect
+        env:
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
         run: python3 collect.py --out incoming
         continue-on-error: true # 部分來源失敗不擋發布；全部失敗在最後一步讓這次執行變紅
       - name: report failed sources
