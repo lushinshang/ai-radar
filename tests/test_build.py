@@ -47,7 +47,19 @@ class Build(unittest.TestCase):
         self.assertEqual(build.info("UK AI Security Institute"), ("safety", "國際", "解析網頁"))
         self.assertEqual(build.info("李宏毅（YouTube）"), ("blog", "臺灣", "解析網頁"))
         self.assertEqual(build.info("陳縕儂（YouTube）"), ("blog", "臺灣", "解析網頁"))
-        self.assertEqual(build.GROUPS[build.GROUPS.index(("blog", "部落格與社群")) + 1], ("open", "開源專案"))
+        self.assertEqual(build.GROUPS[build.GROUPS.index(("blog", "部落格與社群")) + 1], ("social", "社群"))
+
+    def test_social_registration(self):
+        for handle in collect.X_HANDLES:
+            self.assertEqual(build.KEY_OF[f"X（@{handle}）"], "osint_x")
+        for subreddit in ("LocalLLaMA", "MachineLearning"):
+            self.assertEqual(build.KEY_OF[f"Reddit r/{subreddit}"], "osint_reddit")
+        self.assertNotIn('href="#g-social"', built([])("index.html"))
+        with tempfile.TemporaryDirectory() as d:
+            os.mkdir(os.path.join(d, "social"))
+            with open(os.path.join(d, "social", "2026-12.jsonl"), "w", encoding="utf-8") as f:
+                f.write(json.dumps(NEWS) + "\n")
+            self.assertEqual(build.load(d), [])
 
     def test_schedule_times_from_cron(self):
         self.assertEqual(build.schedule_times("- cron: '0 23 * * *' # x\n- cron: '30 3 * * *'"), ["07:00", "11:30"])

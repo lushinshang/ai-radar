@@ -289,6 +289,75 @@ def bluesky(source, url, days=14):
     return list(out.values()), len(items)
 
 
+OSINT_URL = "https://lushinshang.github.io/karpathy-osint-feed/feed.json"
+X_HANDLES = ("karpathy", "AndrewYNg", "hwchase17", "bcherny", "soumithchintala", "DrJimFan")
+
+
+def osint(source_id, now=None):
+    data = json.loads(get(OSINT_URL))
+    if data.get("schema_version") != "1.0":
+        raise ValueError("社群 feed 版本不符")
+    try:
+        generated = dt.datetime.fromisoformat(data["generated_at"].replace("Z", "+00:00"))
+        if generated.tzinfo is None:
+            generated = generated.replace(tzinfo=dt.timezone.utc)
+    except (KeyError, TypeError, ValueError, AttributeError):
+        raise ValueError("社群 feed 缺少有效的產生時間") from None
+    if (now or dt.datetime.now(TPE)).astimezone(dt.timezone.utc) - generated > dt.timedelta(hours=48):
+        raise ValueError("社群 feed 已超過 48 小時未更新")
+    items = data.get("items")
+    if not isinstance(items, list):
+        raise ValueError("社群 feed 項目格式不符")
+    items = [item for item in items if isinstance(item, dict) and item.get("source_id") == source_id]
+    if not items:
+        raise ValueError("社群 feed 沒有指定來源的項目")
+    handles = {h.lower(): h for h in X_HANDLES}
+    if source_id == "x-leaders":
+        items = [item for item in items if isinstance(item.get("source_metadata"), dict)
+                 and isinstance(item["source_metadata"].get("handle"), str)
+                 and item["source_metadata"]["handle"].lower() in handles]
+    out, valid = [], 0
+    for item in items:
+        metadata = item.get("source_metadata")
+        metadata = metadata if isinstance(metadata, dict) else {}
+        content = item.get("summary" if source_id == "x-leaders" else "title")
+        title = content.get("original") if isinstance(content, dict) else None
+        url, published = item.get("canonical_url"), item.get("published_at")
+        if not isinstance(title, str) or not title.strip() or not isinstance(url, str) or not isinstance(published, str):
+            continue
+        try:
+            parsed_url = urllib.parse.urlparse(url)
+            date = feed_date(published)
+        except ValueError:
+            continue
+        if parsed_url.scheme not in ("http", "https") or not parsed_url.netloc or not date:
+            continue
+        if source_id == "x-leaders":
+            handle = handles[metadata["handle"].lower()]
+            source = f"X（@{handle}）"
+            handle = "@" + handle
+            title = " ".join(title.split())
+            title = title[:80] + ("…" if len(title) > 80 else "")
+        else:
+            source, subreddit = item.get("source_name"), metadata.get("subreddit")
+            if not isinstance(source, str) or not source.strip() or not isinstance(subreddit, str) or not subreddit.strip():
+                continue
+            handle = "r/" + subreddit
+        valid += 1
+        out.append(rec(source, date, title, url, handle=handle))
+    if not items or valid < len(items) / 2:
+        raise ValueError(f"社群 feed 格式可能改了：{len(items)} 項只讀得到 {valid} 項")
+    return out, valid
+
+
+def osint_x(_, now=None):
+    return osint("x-leaders", now)
+
+
+def osint_reddit(_, now=None):
+    return osint("reddit-ai", now)
+
+
 def ithome(_):
     items = re.findall(r"<item>(.*?)</item>", get("https://www.ithome.com.tw/rss"), re.S)
     if not items:
@@ -504,6 +573,7 @@ SOURCES = {key: ("news", rss(name, url, general)) for key, name, url, general in
 SOURCES.update({key: ("news", lambda a, name=name, url=url: bluesky(name, url)) for key, name, url in BLUESKY})
 SOURCES.update({key: ("news", lambda a, name=name, url=url: youtube(name, url)) for key, name, url in YOUTUBE})
 SOURCES.update({
+    "osint_x": ("social", osint_x), "osint_reddit": ("social", osint_reddit),
     "ghtrending": ("news", ghtrending),
     "hfpapers": ("papers", hfpapers),
     "openai_dev": ("news", openai_dev),

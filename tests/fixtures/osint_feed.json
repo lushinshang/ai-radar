@@ -1,0 +1,425 @@
+{
+ "schema_version": "1.0",
+ "generated_at": "2026-12-12T14:34:05Z",
+ "items": [
+  {
+   "id": "x:9000000000000000001",
+   "source_id": "x-leaders",
+   "source_type": "post",
+   "source_name": "X (@karpathy)",
+   "canonical_url": "https://x.com/karpathy/status/9000000000000000001",
+   "title": {
+    "original": "First sample line about a new model.  Second paragraph keeps going so that the text is cle...",
+    "original_lang": "en",
+    "zh_tw": null
+   },
+   "summary": {
+    "original": "First sample line about a new model.\n\nSecond paragraph keeps going so that the text is clearly longer than eighty characters in total.",
+    "original_lang": "en",
+    "zh_tw": null
+   },
+   "translation": {
+    "method": null,
+    "updated_at": null,
+    "source_hash": "sha256:fcf38898dd9017e6"
+   },
+   "authors": [
+    "karpathy"
+   ],
+   "avatar": "https://pbs.twimg.com/profile_images/959995586689691648/DAFep10r_normal.jpg",
+   "published_at": "2026-12-12T02:26:32Z",
+   "first_seen_at": "2026-12-12T14:32:54Z",
+   "last_seen_at": "2026-12-12T14:32:54Z",
+   "tags": [
+    "x",
+    "karpathy"
+   ],
+   "metrics": {
+    "retweet_count": 54,
+    "like_count": 999
+   },
+   "source_metadata": {
+    "tweet_id": "9000000000000000001",
+    "handle": "karpathy",
+    "raw_created_at": "Sat Dec 12 02:26:32 +0000 2026"
+   }
+  },
+  {
+   "id": "x:9000000000000000002",
+   "source_id": "x-leaders",
+   "source_type": "post",
+   "source_name": "X (@hwchase17)",
+   "canonical_url": "https://x.com/hwchase17/status/9000000000000000002",
+   "title": {
+    "original": "RT @someone: sample retweet text...",
+    "original_lang": "en",
+    "zh_tw": null
+   },
+   "summary": {
+    "original": "RT @someone: sample retweet text",
+    "original_lang": "en",
+    "zh_tw": null
+   },
+   "translation": {
+    "method": null,
+    "updated_at": null,
+    "source_hash": "sha256:fcf38898dd9017e6"
+   },
+   "authors": [
+    "hwchase17"
+   ],
+   "avatar": "https://pbs.twimg.com/profile_images/959995586689691648/DAFep10r_normal.jpg",
+   "published_at": "2026-12-11T20:00:00Z",
+   "first_seen_at": "2026-12-12T14:32:54Z",
+   "last_seen_at": "2026-12-12T14:32:54Z",
+   "tags": [
+    "x",
+    "hwchase17"
+   ],
+   "metrics": {
+    "retweet_count": 54,
+    "like_count": 999
+   },
+   "source_metadata": {
+    "tweet_id": "9000000000000000002",
+    "handle": "hwchase17",
+    "raw_created_at": "Sat Dec 12 02:26:32 +0000 2026"
+   }
+  },
+  {
+   "id": "x:9000000000000000003",
+   "source_id": "x-leaders",
+   "source_type": "post",
+   "source_name": "X (@AndrewYNg)",
+   "canonical_url": "https://x.com/AndrewYNg/status/9000000000000000003",
+   "title": {
+    "original": "Short post...",
+    "original_lang": "en",
+    "zh_tw": null
+   },
+   "summary": {
+    "original": "Short post",
+    "original_lang": "en",
+    "zh_tw": null
+   },
+   "translation": {
+    "method": null,
+    "updated_at": null,
+    "source_hash": "sha256:fcf38898dd9017e6"
+   },
+   "authors": [
+    "AndrewYNg"
+   ],
+   "avatar": "https://pbs.twimg.com/profile_images/959995586689691648/DAFep10r_normal.jpg",
+   "published_at": "2026-12-11T17:00:00Z",
+   "first_seen_at": "2026-12-12T14:32:54Z",
+   "last_seen_at": "2026-12-12T14:32:54Z",
+   "tags": [
+    "x",
+    "AndrewYNg"
+   ],
+   "metrics": {
+    "retweet_count": 54,
+    "like_count": 999
+   },
+   "source_metadata": {
+    "tweet_id": "9000000000000000003",
+    "handle": "AndrewYNg",
+    "raw_created_at": "Sat Dec 12 02:26:32 +0000 2026"
+   }
+  },
+  {
+   "id": "x:9000000000000000004",
+   "source_id": "x-leaders",
+   "source_type": "post",
+   "source_name": "X (@rasbt)",
+   "canonical_url": "https://x.com/rasbt/status/9000000000000000004",
+   "title": {
+    "original": "not on our list...",
+    "original_lang": "en",
+    "zh_tw": null
+   },
+   "summary": {
+    "original": "not on our list",
+    "original_lang": "en",
+    "zh_tw": null
+   },
+   "translation": {
+    "method": null,
+    "updated_at": null,
+    "source_hash": "sha256:fcf38898dd9017e6"
+   },
+   "authors": [
+    "rasbt"
+   ],
+   "avatar": "https://pbs.twimg.com/profile_images/959995586689691648/DAFep10r_normal.jpg",
+   "published_at": "2026-12-12T01:00:00Z",
+   "first_seen_at": "2026-12-12T14:32:54Z",
+   "last_seen_at": "2026-12-12T14:32:54Z",
+   "tags": [
+    "x",
+    "rasbt"
+   ],
+   "metrics": {
+    "retweet_count": 54,
+    "like_count": 999
+   },
+   "source_metadata": {
+    "tweet_id": "9000000000000000004",
+    "handle": "rasbt",
+    "raw_created_at": "Sat Dec 12 02:26:32 +0000 2026"
+   }
+  },
+  {
+   "id": "x:9000000000000000005",
+   "source_id": "x-leaders",
+   "source_type": "post",
+   "source_name": "X (@bcherny)",
+   "canonical_url": "https://x.com/bcherny/status/9000000000000000005",
+   "title": {
+    "original": "no publish time...",
+    "original_lang": "en",
+    "zh_tw": null
+   },
+   "summary": {
+    "original": "no publish time",
+    "original_lang": "en",
+    "zh_tw": null
+   },
+   "translation": {
+    "method": null,
+    "updated_at": null,
+    "source_hash": "sha256:fcf38898dd9017e6"
+   },
+   "authors": [
+    "bcherny"
+   ],
+   "avatar": "https://pbs.twimg.com/profile_images/959995586689691648/DAFep10r_normal.jpg",
+   "published_at": null,
+   "first_seen_at": "2026-12-12T14:32:54Z",
+   "last_seen_at": "2026-12-12T14:32:54Z",
+   "tags": [
+    "x",
+    "bcherny"
+   ],
+   "metrics": {
+    "retweet_count": 54,
+    "like_count": 999
+   },
+   "source_metadata": {
+    "tweet_id": "9000000000000000005",
+    "handle": "bcherny",
+    "raw_created_at": "Sat Dec 12 02:26:32 +0000 2026"
+   }
+  },
+  {
+   "id": "x:9000000000000000006",
+   "source_id": "x-leaders",
+   "source_type": "post",
+   "source_name": "X (@soumithchintala)",
+   "canonical_url": "https://x.com/soumithchintala/status/9000000000000000006",
+   "title": {
+    "original": "older post...",
+    "original_lang": "en",
+    "zh_tw": null
+   },
+   "summary": {
+    "original": "older post",
+    "original_lang": "en",
+    "zh_tw": null
+   },
+   "translation": {
+    "method": null,
+    "updated_at": null,
+    "source_hash": "sha256:fcf38898dd9017e6"
+   },
+   "authors": [
+    "soumithchintala"
+   ],
+   "avatar": "https://pbs.twimg.com/profile_images/959995586689691648/DAFep10r_normal.jpg",
+   "published_at": "2026-09-11T17:11:40Z",
+   "first_seen_at": "2026-12-12T14:32:54Z",
+   "last_seen_at": "2026-12-12T14:32:54Z",
+   "tags": [
+    "x",
+    "soumithchintala"
+   ],
+   "metrics": {
+    "retweet_count": 54,
+    "like_count": 999
+   },
+   "source_metadata": {
+    "tweet_id": "9000000000000000006",
+    "handle": "soumithchintala",
+    "raw_created_at": "Sat Dec 12 02:26:32 +0000 2026"
+   }
+  },
+  {
+   "id": "x:9000000000000000007",
+   "source_id": "x-leaders",
+   "source_type": "post",
+   "source_name": "X (@DrJimFan)",
+   "canonical_url": "https://x.com/DrJimFan/status/9000000000000000007",
+   "title": {
+    "original": "another sample...",
+    "original_lang": "en",
+    "zh_tw": null
+   },
+   "summary": {
+    "original": "another sample",
+    "original_lang": "en",
+    "zh_tw": null
+   },
+   "translation": {
+    "method": null,
+    "updated_at": null,
+    "source_hash": "sha256:fcf38898dd9017e6"
+   },
+   "authors": [
+    "DrJimFan"
+   ],
+   "avatar": "https://pbs.twimg.com/profile_images/959995586689691648/DAFep10r_normal.jpg",
+   "published_at": "2026-12-12T03:00:00Z",
+   "first_seen_at": "2026-12-12T14:32:54Z",
+   "last_seen_at": "2026-12-12T14:32:54Z",
+   "tags": [
+    "x",
+    "DrJimFan"
+   ],
+   "metrics": {
+    "retweet_count": 54,
+    "like_count": 999
+   },
+   "source_metadata": {
+    "tweet_id": "9000000000000000007",
+    "handle": "DrJimFan",
+    "raw_created_at": "Sat Dec 12 02:26:32 +0000 2026"
+   }
+  },
+  {
+   "id": "reddit:zz0001",
+   "source_id": "reddit-ai",
+   "source_type": "community",
+   "source_name": "Reddit r/LocalLLaMA",
+   "canonical_url": "https://www.reddit.com/r/LocalLLaMA/comments/zz0001/sample/",
+   "title": {
+    "original": "Sample local model thread",
+    "original_lang": "en",
+    "zh_tw": null
+   },
+   "summary": {
+    "original": "body [link](https://example.com) \\- text",
+    "original_lang": "en",
+    "zh_tw": null
+   },
+   "translation": {
+    "method": null,
+    "updated_at": null,
+    "source_hash": "sha256:b11708851405245b"
+   },
+   "authors": [
+    "sample_user"
+   ],
+   "avatar": "https://www.redditstatic.com/desktop2x/img/favicon/apple-icon-120x120.png",
+   "published_at": "2026-12-12T14:11:41Z",
+   "first_seen_at": "2026-12-12T14:34:05Z",
+   "last_seen_at": "2026-12-12T14:34:05Z",
+   "tags": [
+    "reddit",
+    "LocalLLaMA"
+   ],
+   "metrics": {
+    "upvotes": 1,
+    "comments": 0
+   },
+   "source_metadata": {
+    "subreddit": "LocalLLaMA",
+    "post_id": "zz0001"
+   }
+  },
+  {
+   "id": "reddit:zz0002",
+   "source_id": "reddit-ai",
+   "source_type": "community",
+   "source_name": "Reddit r/MachineLearning",
+   "canonical_url": "https://www.reddit.com/r/MachineLearning/comments/zz0002/sample/",
+   "title": {
+    "original": "Sample research thread [R]",
+    "original_lang": "en",
+    "zh_tw": null
+   },
+   "summary": {
+    "original": "body [link](https://example.com) \\- text",
+    "original_lang": "en",
+    "zh_tw": null
+   },
+   "translation": {
+    "method": null,
+    "updated_at": null,
+    "source_hash": "sha256:b11708851405245b"
+   },
+   "authors": [
+    "sample_user"
+   ],
+   "avatar": "https://www.redditstatic.com/desktop2x/img/favicon/apple-icon-120x120.png",
+   "published_at": "2026-12-12T13:00:00Z",
+   "first_seen_at": "2026-12-12T14:34:05Z",
+   "last_seen_at": "2026-12-12T14:34:05Z",
+   "tags": [
+    "reddit",
+    "MachineLearning"
+   ],
+   "metrics": {
+    "upvotes": 1,
+    "comments": 0
+   },
+   "source_metadata": {
+    "subreddit": "MachineLearning",
+    "post_id": "zz0002"
+   }
+  },
+  {
+   "id": "hf-paper:2612.17284",
+   "source_id": "huggingface-daily-papers",
+   "source_type": "paper",
+   "source_name": "Hugging Face Daily Papers",
+   "canonical_url": "https://huggingface.co/papers/2612.17284",
+   "title": {
+    "original": "Video and World Models Should Understand the Arrow of Time, but Can Secretly Cheat with Compression Artifacts Instead",
+    "original_lang": "en",
+    "zh_tw": null
+   },
+   "summary": {
+    "original": "Telling whether a video plays forward or backward, the Arrow of Time (AoT), is a natural test of temporal understanding in video and world models. We revisit evaluations of AoT and reveal that asymmetric video codec artifacts persist in videos and their embeddings, providing shortcuts to solving the AoT. To investigate reliance on these cues, we introduce tw...",
+    "original_lang": "en",
+    "zh_tw": null
+   },
+   "translation": {
+    "method": null,
+    "updated_at": null,
+    "source_hash": "sha256:178c1ce2fa66a06e"
+   },
+   "authors": [
+    "Jessica Bader",
+    "Mateusz Pach",
+    "Serge Belongie",
+    "Bartosz Zieliński",
+    "Dawid Rymarczyk"
+   ],
+   "avatar": "https://huggingface.co/front/assets/huggingface_logo-noborder.svg",
+   "published_at": "2026-12-10T00:00:00Z",
+   "first_seen_at": "2026-12-11T22:49:45Z",
+   "last_seen_at": "2026-12-12T14:32:48Z",
+   "tags": [
+    "paper",
+    "huggingface"
+   ],
+   "metrics": {
+    "upvotes": 5
+   },
+   "source_metadata": {
+    "paper_id": "2612.17284"
+   }
+  }
+ ]
+}

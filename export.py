@@ -17,7 +17,7 @@ from zoneinfo import ZoneInfo
 import rules
 
 BASE = ("id", "date", "source", "title", "url")
-FIELDS = {"news": BASE + ("seen",), "papers": BASE + ("seen", "upvotes")}
+FIELDS = {"news": BASE + ("seen",), "papers": BASE + ("seen", "upvotes"), "social": BASE + ("seen", "handle")}
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(ROOT, "data")
 DATE = re.compile(r"\d{4}-\d\d-\d\d", re.ASCII)

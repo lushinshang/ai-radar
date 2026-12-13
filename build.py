@@ -20,7 +20,7 @@ TPE = ZoneInfo("Asia/Taipei")
 HOME_DAYS = 14  # 首頁列出最近幾天；更早的到歷史查詢頁
 INCIDENTS = "AI Incident Database"  # 只做週彙整，不混進新聞清單
 
-GROUPS = (("official", "官方與研究"), ("papers", "論文"), ("media", "國際媒體"), ("tw", "臺灣媒體"), ("blog", "部落格與社群"), ("open", "開源專案"), ("safety", "安全與治理"))
+GROUPS = (("official", "官方與研究"), ("papers", "論文"), ("media", "國際媒體"), ("tw", "臺灣媒體"), ("blog", "部落格與社群"), ("social", "社群"), ("open", "開源專案"), ("safety", "安全與治理"))
 _TW, _GL = "臺灣", "國際"
 _RSS, _MAP, _WEB = "RSS／Atom", "網站地圖", "解析網頁"
 # 來源代號 -> (分類, 地區, 取得方式)。新增來源要登記這張表，測試會比對 collect.SOURCES
@@ -35,6 +35,7 @@ SOURCE_INFO = {
                                         "latentspace", "mollick", "dwarkesh", "importai", "marcus", "zvi", "aihero", "hn", "bsky_mollick", "bsky_mitchell")},
     "ihower": ("blog", _TW, _RSS), "israynot": ("blog", _TW, _RSS), "bsky_audreyt": ("blog", _TW, _RSS),
     "yt_hungyi": ("blog", _TW, _WEB), "yt_vivian": ("blog", _TW, _WEB),
+    "osint_x": ("social", _GL, "JSON feed"), "osint_reddit": ("social", _GL, "JSON feed"),
     "ghtrending": ("open", _GL, _WEB),
     "aisi": ("safety", _GL, _WEB),
     **{k: ("safety", _GL, _RSS) for k in ("cais", "embracethered", "thn", "unit42", "nist", "owasp_genai", "alignment", "aiid")},
@@ -43,9 +44,11 @@ SOURCE_INFO = {
 NAMES = {key: name for key, name, _, _ in collect.FEEDS}
 NAMES.update({key: name for key, name, _ in collect.BLUESKY})
 NAMES.update({key: name for key, name, _ in collect.YOUTUBE})
-NAMES.update({"openai_dev": "OpenAI Developers", "aisi": "UK AI Security Institute", "anthropic": "Anthropic", "technews": "科技新報", "ithome": "iThome",
+NAMES.update({"osint_x": "X", "osint_reddit": "Reddit", "openai_dev": "OpenAI Developers", "aisi": "UK AI Security Institute", "anthropic": "Anthropic", "technews": "科技新報", "ithome": "iThome",
               "isec": "資安人", "cna": "中央社", "hfpapers": "HF Daily Papers", "ghtrending": "GitHub Trending"})
 ALIASES = {"科技新報 AI": "technews"}  # 同一個收集器產出的另一個顯示名稱
+ALIASES.update({f"X（@{h}）": "osint_x" for h in collect.X_HANDLES})
+ALIASES.update({f"Reddit r/{s}": "osint_reddit" for s in ("LocalLLaMA", "MachineLearning")})
 KEY_OF = {**{name: key for key, name in NAMES.items()}, **ALIASES}
 
 
@@ -198,7 +201,7 @@ def main():
             "TAG_CSS": tag_css, "ANCHORS": anchors, "CHIPS": chips, "FILTERBARS": bars,
             "TOTAL": str(len(home)), "TODAY": str(sum(r["date"] == today.isoformat() for r in home)),
             "SOURCES": str(len(collect.SOURCES)), "DAYS": str(HOME_DAYS),
-            "GROUPNAV": "".join(f'<a class="pill" href="#g-{k}">{v}</a>' for k, v in GROUPS),
+            "GROUPNAV": "".join(f'<a class="pill" href="#g-{k}">{v}</a>' for k, v in GROUPS if k != "social"),
             "GROUPS": group_html(news), "INCIDENTS": incidents_html([r for r in home if r["source"] == INCIDENTS]),
         },
         "history.html": {},
