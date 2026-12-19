@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>AI Radar｜系統流程圖</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--bg:#0d1117;--panel:#151b23;--line:#2d3743;--text:#dde5ee;--muted:#93a1b0;--acc:#4cc9f0;--ok:#4ade80;--warn:#fbbf24}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"Noto Sans TC","PingFang TC",sans-serif;line-height:1.7}
+main{max-width:1080px;margin:0 auto;padding:20px 16px 60px}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+nav a{border:1px solid var(--line);border-radius:999px;padding:6px 14px;color:var(--text);text-decoration:none;font-size:.88rem}
+nav a[aria-current]{border-color:var(--acc);color:var(--acc)}
+h1{font-size:1.5rem;margin:8px 0}h2{font-size:1.15rem;margin:32px 0 10px;border-bottom:1px solid var(--line);padding-bottom:6px}h3{font-size:1rem;margin:18px 0 6px}
+.sub{color:var(--muted);font-size:.9rem;margin:0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.88rem}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--panel);white-space:nowrap}
+.scroll table{min-width:600px}
+code{font-family:ui-monospace,Menlo,monospace;color:var(--ok);font-size:.85em;overflow-wrap:anywhere}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto}
+
+.grid{display:grid;grid-template-columns:1.6fr 1fr;gap:16px;align-items:start}
+@media(max-width:820px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;min-width:0}
+aside.panel{position:sticky;top:12px}
+@media(max-width:820px){aside.panel{position:sticky;top:auto;bottom:0;max-height:38vh;overflow:auto;font-size:.88rem}aside.panel p,aside.panel h3{margin:2px 0}aside.panel .chips{display:none}}
+svg{width:100%;height:auto;display:block}
+.edge{fill:none;stroke:var(--acc);stroke-width:2.5;stroke-dasharray:8 8;opacity:.4;animation:dash 1s linear infinite}
+.edge.ok{stroke:var(--ok)}.edge.warn{stroke:var(--warn)}
+.edge.on{opacity:1;stroke-width:4}
+@keyframes dash{to{stroke-dashoffset:-16}}
+.node{cursor:pointer;outline:none}
+.node rect{fill:#1d2632;stroke:#46566a;stroke-width:2}
+.node.ok rect{stroke:var(--ok)}.node.warn rect{stroke:var(--warn)}
+.node.on rect,.node:focus-visible rect{stroke:var(--acc);stroke-width:4;fill:#173247}
+.node text{text-anchor:middle;pointer-events:none}
+.node .t{fill:#fff;font-size:17px;font-weight:700}.node .s{fill:var(--muted);font-size:13px}
+button{font:inherit;font-size:.82rem;color:var(--text);background:#1d2632;border:1px solid var(--line);border-radius:999px;padding:5px 12px;cursor:pointer}
+button.on{border-color:var(--acc);color:var(--acc)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.tag{color:var(--acc);font-size:.8rem;font-weight:700}
+@media(prefers-reduced-motion:reduce){.edge{animation:none}}
+</style>
+</head>
+<body>
+<main>
+<nav><a href="../index.html">回首頁</a><a href="PRD.html">PRD</a><a href="SDD.html">SDD</a><a href="flow.html" aria-current=page>系統流程圖</a></nav>
+<h1>AI Radar 系統流程圖</h1>
+<p class="sub">點節點看細節，或按自動導覽。</p>
+<p><button id="play">▶ 自動導覽</button></p>
+<div class="grid">
+<div class="panel"><svg viewBox="0 0 760 900" role="group" aria-label="AI Radar 資料流程"><defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs><path id="e-gas-wf" class="edge " d="M130 102 V132 H330 V158" marker-end="url(#a)"/><path id="e-cron-wf" class="edge " d="M380 102 V158" marker-end="url(#a)"/><path id="e-man-wf" class="edge " d="M630 102 V132 H430 V158" marker-end="url(#a)"/><path id="e-wf-col" class="edge " d="M380 222 V268" marker-end="url(#a)"/><path id="e-src-col" class="edge " d="M240 301 H268" marker-end="url(#a)"/><path id="e-col-exp" class="edge " d="M380 332 V378" marker-end="url(#a)"/><path id="e-exp-git" class="edge " d="M380 442 V488" marker-end="url(#a)"/><path id="e-git-chk" class="edge " d="M380 552 V598" marker-end="url(#a)"/><path id="e-chk-bld" class="edge " d="M380 662 V708" marker-end="url(#a)"/><path id="e-bld-pages" class="edge ok" d="M380 772 V818" marker-end="url(#a)"/><path id="e-wf-iss" class="edge warn" d="M490 191 H750 V631 H742" marker-end="url(#a)"/><path id="e-feed-col" class="edge " d="M520 301 H492" marker-end="url(#a)"/><path id="e-gate-apify" class="edge warn" d="M630 442 V488" marker-end="url(#a)"/><path id="e-apify-col" class="edge " d="M520 521 H505 V322 H492" marker-end="url(#a)"/><path id="e-exp-st" class="edge " d="M270 411 H130 V488" marker-end="url(#a)"/><path id="e-st-bld" class="edge " d="M130 552 V741 H268" marker-end="url(#a)"/><g class="node " data-k="gas" tabindex="0" role="button" aria-label="Apps Script"><rect x="20" y="40" width="220" height="62" rx="12"/><text class="t" x="130" y="67">Apps Script</text><text class="s" x="130" y="87">主要觸發 一天 4 次</text></g><g class="node " data-k="cron" tabindex="0" role="button" aria-label="GitHub cron"><rect x="270" y="40" width="220" height="62" rx="12"/><text class="t" x="380" y="67">GitHub cron</text><text class="s" x="380" y="87">保底，常延遲</text></g><g class="node " data-k="man" tabindex="0" role="button" aria-label="手動／push"><rect x="520" y="40" width="220" height="62" rx="12"/><text class="t" x="630" y="67">手動／push</text><text class="s" x="630" y="87">Actions 頁面或推送程式</text></g><g class="node " data-k="wf" tabindex="0" role="button" aria-label="update workflow"><rect x="270" y="160" width="220" height="62" rx="12"/><text class="t" x="380" y="187">update workflow</text><text class="s" x="380" y="207">GitHub Actions</text></g><g class="node " data-k="src" tabindex="0" role="button" aria-label="公開來源"><rect x="20" y="270" width="220" height="62" rx="12"/><text class="t" x="130" y="297">公開來源</text><text class="s" x="130" y="317">RSS／sitemap／網頁</text></g><g class="node " data-k="col" tabindex="0" role="button" aria-label="collect.py"><rect x="270" y="270" width="220" height="62" rx="12"/><text class="t" x="380" y="297">collect.py</text><text class="s" x="380" y="317">各來源獨立抓取</text></g><g class="node " data-k="feed" tabindex="0" role="button" aria-label="社群 feed"><rect x="520" y="270" width="220" height="62" rx="12"/><text class="t" x="630" y="297">社群 feed</text><text class="s" x="630" y="317">karpathy-osint-feed</text></g><g class="node warn" data-k="gate" tabindex="0" role="button" aria-label="預算閘門"><rect x="520" y="380" width="220" height="62" rx="12"/><text class="t" x="630" y="407">預算閘門</text><text class="s" x="630" y="427">低於累積上限才呼叫</text></g><g class="node " data-k="apify" tabindex="0" role="button" aria-label="Apify"><rect x="520" y="490" width="220" height="62" rx="12"/><text class="t" x="630" y="517">Apify</text><text class="s" x="630" y="537">X 三帳號，每次同步</text></g><g class="node " data-k="exp" tabindex="0" role="button" aria-label="export.py"><rect x="270" y="380" width="220" height="62" rx="12"/><text class="t" x="380" y="407">export.py</text><text class="s" x="380" y="427">合併、去重、上限</text></g><g class="node " data-k="st" tabindex="0" role="button" aria-label="status.json"><rect x="20" y="490" width="220" height="62" rx="12"/><text class="t" x="130" y="517">status.json</text><text class="s" x="130" y="537">健康狀態、Apify 餘額</text></g><g class="node warn" data-k="iss" tabindex="0" role="button" aria-label="失敗通知"><rect x="520" y="600" width="220" height="62" rx="12"/><text class="t" x="630" y="627">失敗通知</text><text class="s" x="630" y="647">開／關 GitHub issue</text></g><g class="node " data-k="git" tabindex="0" role="button" aria-label="提交 data/"><rect x="270" y="490" width="220" height="62" rx="12"/><text class="t" x="380" y="517">提交 data/</text><text class="s" x="380" y="537">JSONL 依月份切檔</text></g><g class="node " data-k="chk" tabindex="0" role="button" aria-label="check.py"><rect x="270" y="600" width="220" height="62" rx="12"/><text class="t" x="380" y="627">check.py</text><text class="s" x="380" y="647">推送前檢查</text></g><g class="node " data-k="bld" tabindex="0" role="button" aria-label="build.py"><rect x="270" y="710" width="220" height="62" rx="12"/><text class="t" x="380" y="737">build.py</text><text class="s" x="380" y="757">產生靜態頁</text></g><g class="node ok" data-k="pages" tabindex="0" role="button" aria-label="GitHub Pages"><rect x="270" y="820" width="220" height="62" rx="12"/><text class="t" x="380" y="847">GitHub Pages</text><text class="s" x="380" y="867">gh-pages 分支</text></g></svg></div>
+<aside class="panel" aria-live="polite">
+<span class="tag" id="tag"></span><h3 id="title"></h3><p id="desc"></p>
+<p class="sub">對應檔案</p><p><code id="file"></code></p>
+<p class="sub">輸入 → 輸出</p><p id="io"></p>
+<div class="chips"><button class="chip" data-k="gas">Apps Script</button><button class="chip" data-k="cron">GitHub cron</button><button class="chip" data-k="man">手動／push</button><button class="chip" data-k="wf">update workflow</button><button class="chip" data-k="src">公開來源</button><button class="chip" data-k="col">collect.py</button><button class="chip" data-k="feed">社群 feed</button><button class="chip" data-k="gate">預算閘門</button><button class="chip" data-k="apify">Apify</button><button class="chip" data-k="exp">export.py</button><button class="chip" data-k="st">status.json</button><button class="chip" data-k="iss">失敗通知</button><button class="chip" data-k="git">提交 data/</button><button class="chip" data-k="chk">check.py</button><button class="chip" data-k="bld">build.py</button><button class="chip" data-k="pages">GitHub Pages</button></div>
+</aside>
+</div>
+</main>
+<script>
+const STEPS = {"gas": {"title": "Apps Script", "tag": "觸發", "desc": "臺北約 06:40、10:40、14:40、18:40 呼叫 workflow_dispatch。", "file": "Apps Script 指令碼（不在本 repo）", "io": "時間 → 啟動 workflow", "edges": ["gas-wf"]}, "cron": {"title": "GitHub cron", "tag": "觸發", "desc": "07、11、15、19 時各一次，只當保底。", "file": "update.yml", "io": "時間 → 啟動 workflow", "edges": ["cron-wf"]}, "man": {"title": "手動／push", "tag": "觸發", "desc": "手動執行，或推送程式、模板、docs、workflow 時觸發。", "file": "update.yml", "io": "操作 → 啟動 workflow", "edges": ["man-wf"]}, "wf": {"title": "update workflow", "tag": "步驟 1", "desc": "先跑測試，再依序執行收集、匯出、檢查、建站與發布。同一時間只跑一個。", "file": ".github/workflows/update.yml", "io": "觸發 → 執行各步驟", "edges": ["wf-col", "wf-iss"]}, "src": {"title": "公開來源", "tag": "輸入", "desc": "官方、媒體、部落格、開源與安全來源，新增前查 robots.txt。Import AI 與 Zvi 抓作者獨立網域；科技新報僅收 AI 分類。", "file": "collect.SOURCES", "io": "網站 → 標題、日期、連結", "edges": ["src-col"]}, "col": {"title": "collect.py", "tag": "步驟 2", "desc": "只讀 feed、sitemap、列表頁，以及社群 feed 與 Apify；移除 utm_* 與 t.co 並過濾離題文章。單一來源失敗只記在狀態檔。", "file": "collect.py、rules.py", "io": "公開來源、社群 → incoming/*.jsonl、status.json", "edges": ["src-col", "feed-col", "apify-col", "col-exp"]}, "feed": {"title": "社群 feed", "tag": "輸入", "desc": "Reddit r/LocalLLaMA、r/MachineLearning 與六個 X 帳號的 feed.json。產生時間超過 48 小時即視為失敗，沿用舊資料。", "file": "collect.py（osint）", "io": "feed.json → incoming/*.jsonl", "edges": ["feed-col"]}, "gate": {"title": "預算閘門", "tag": "檢查", "desc": "每個帳號呼叫前先查本計費週期用量。低於「已過天數 × US$0.16」才呼叫 Apify；超過或查不到就停止剩餘帳號。", "file": "collect.py（apify_x）", "io": "Apify 用量 → 呼叫或停止", "edges": ["gate-apify"]}, "apify": {"title": "Apify", "tag": "輸入", "desc": "kaitoeasyapi actor 抓三個帳號各最多 20 則英文貼文，不含回覆。Token 只在這一步注入。", "file": "collect.py（apify_x）、APIFY_TOKEN secret", "io": "Apify API → incoming/*.jsonl", "edges": ["gate-apify", "apify-col"]}, "exp": {"title": "export.py", "tag": "步驟 3", "desc": "同一 id 只留一筆（相容舊 utm_* ID），套用中央社每日 3 則上限；失敗來源沿用舊資料。", "file": "export.py", "io": "incoming → data/", "edges": ["col-exp", "exp-git", "exp-st"]}, "st": {"title": "status.json", "tag": "紀錄", "desc": "記下每個來源最後成功時間、解析筆數與錯誤類型，以及 Apify 餘額與用量。建站時寫進網站說明頁。", "file": "data/status.json", "io": "export.py → 網站說明頁", "edges": ["exp-st", "st-bld"]}, "iss": {"title": "失敗通知", "tag": "監控", "desc": "workflow 失敗時開 issue，恢復後自動關閉。單一來源異常顯示在網站上。", "file": "update.yml、status.json", "io": "失敗 → issue", "edges": ["wf-iss"]}, "git": {"title": "提交 data/", "tag": "步驟 4", "desc": "有變動才提交，先 rebase 再往下。", "file": "data/", "io": "data/ → commit", "edges": ["git-chk"]}, "chk": {"title": "check.py", "tag": "步驟 5", "desc": "欄位白名單、長度、網址格式、洩漏字串，任一不符就停止，不推送。", "file": "check.py", "io": "data/ → 通過才 push", "edges": ["git-chk", "chk-bld"]}, "bld": {"title": "build.py", "tag": "步驟 6", "desc": "由來源推導分類、地區與 11 個標籤，輸出時間軸首頁、下拉篩選、骨架歷史頁與說明頁。", "file": "build.py、templates/", "io": "data/ → _site/", "edges": ["chk-bld", "st-bld", "bld-pages"]}, "pages": {"title": "GitHub Pages", "tag": "步驟 7", "desc": "讀者在首頁（動態臺北時間軸與造訪新增標記）與歷史查詢頁瀏覽，點連結回原文。", "file": "_site/", "io": "_site/ → 網站", "edges": ["bld-pages"]}}, ORDER = Object.keys(STEPS), play = document.getElementById('play');
+let timer = null, cur = 'gas';
+function show(k) {
+  cur = k; const s = STEPS[k];
+  for (const f of ['tag', 'title', 'desc', 'file', 'io']) document.getElementById(f).textContent = s[f];
+  document.querySelectorAll('[data-k]').forEach(el => el.classList.toggle('on', el.dataset.k === k));
+  document.querySelectorAll('.edge').forEach(el => el.classList.toggle('on', s.edges.includes(el.id.slice(2))));
+}
+function stop() { clearInterval(timer); timer = null; play.textContent = '▶ 自動導覽'; }
+document.querySelectorAll('[data-k]').forEach(el => {
+  el.addEventListener('click', () => { stop(); show(el.dataset.k); });
+  if (el.tagName !== 'BUTTON') el.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); stop(); show(el.dataset.k); }
+  });
+});
+play.addEventListener('click', () => {
+  if (timer) return stop();
+  play.textContent = '⏸ 暫停'; show(ORDER[0]);
+  timer = setInterval(() => show(ORDER[(ORDER.indexOf(cur) + 1) % ORDER.length]), 2200);
+});
+show('gas');
+</script>
+</body>
+</html>
