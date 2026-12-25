@@ -387,7 +387,12 @@ def osint_reddit(_, now=None):
 APIFY_HANDLES = ("thsottiaux", "poteto", "mattpocockuk")
 APIFY_DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 APIFY_LIMITS = "https://api.apify.com/v2/users/me/limits"
-APIFY_ACTOR = "https://api.apify.com/v2/acts/kaitoeasyapi~twitter-x-data-tweet-scraper-pay-per-result-cheapest/run-sync-get-dataset-items?maxItems=20&timeout=150"
+APIFY_ACTOR = "https://api.apify.com/v2/acts/xquik~x-tweet-scraper/run-sync-get-dataset-items?maxItems=20&timeout=150"
+APIFY_ACTORS = (
+    ("xquik", APIFY_ACTOR, lambda q: {"searchTerms": [q], "maxItems": 20, "queryType": "Latest", "lang": "en"}),
+    ("apidojo", "https://api.apify.com/v2/acts/apidojo~tweet-scraper/run-sync-get-dataset-items?maxItems=20&timeout=150",
+     lambda q: {"searchTerms": [q], "maxItems": 20, "sort": "Latest", "tweetLanguage": "en"}),
+)
 
 
 APIFY_USAGE = {}  # 最近一次查到的帳號用量，寫進 status.json 給網站說明頁
@@ -431,45 +436,53 @@ def apify_x(_):
             code = f"HTTP {e.code}" if isinstance(e, urllib.error.HTTPError) else type(e).__name__
             print(f"::warning title=apify_x::預算檢查未通過：{code}")
             break
-        try:
-            payload = {"searchTerms": [f"from:{handle} -filter:replies since:{apify_since(handle)}"],
-                       "maxItems": 20, "queryType": "Latest", "lang": "en"}
-            items = json.loads(get(APIFY_ACTOR, data=json.dumps(payload).encode("utf-8"),
-                                   headers={**headers, "Content-Type": "application/json"}, tries=1, timeout=180))
-            if not isinstance(items, list):
-                raise ValueError("回應格式不符")
-            if len(items) >= 20:
-                print(f"::warning title=apify_x::@{handle} 的結果可能遭截斷")
-            real, account_rows = 0, []
-            for item in items:
-                if isinstance(item, dict) and (item.get("noResults") is True or item.get("type") == "mock_tweet" or item.get("isReply") is True):
-                    continue
-                real += 1
-                if not isinstance(item, dict):
-                    continue
-                ident, title, published = item.get("id"), item.get("text"), item.get("createdAt")
-                if not isinstance(ident, str) or not ident.strip() or not isinstance(title, str) or not title.strip() or not isinstance(published, str):
-                    continue
-                url = item.get("url") or f"https://x.com/{handle}/status/{ident}"
-                try:
-                    parsed_url = urllib.parse.urlsplit(url)
-                    date = feed_date(published)
-                    if parsed_url.scheme != "https" or parsed_url.netloc.lower() not in ("x.com", "twitter.com") or not date:
+        query = f"from:{handle} -filter:replies since:{apify_since(handle)}"
+        for idx, (actor_name, actor_url, build_payload) in enumerate(APIFY_ACTORS):
+            try:
+                payload = build_payload(query)
+                items = json.loads(get(actor_url, data=json.dumps(payload).encode("utf-8"),
+                                       headers={**headers, "Content-Type": "application/json"}, tries=1, timeout=180))
+                if not isinstance(items, list):
+                    raise ValueError("回應格式不符")
+                if len(items) >= 20:
+                    print(f"::warning title=apify_x::@{handle}（{actor_name}）的結果可能遭截斷")
+                real, account_rows = 0, []
+                for item in items:
+                    if isinstance(item, dict) and (item.get("noResults") is True or item.get("type") == "mock_tweet" or item.get("isReply") is True):
                         continue
-                except (ValueError, TypeError, AttributeError):
+                    real += 1
+                    if not isinstance(item, dict):
+                        continue
+                    ident, title, published = item.get("id"), item.get("text"), item.get("createdAt")
+                    if not isinstance(ident, str) or not ident.strip() or not isinstance(title, str) or not title.strip() or not isinstance(published, str):
+                        continue
+                    url = item.get("url") or f"https://x.com/{handle}/status/{ident}"
+                    try:
+                        parsed_url = urllib.parse.urlsplit(url)
+                        date = feed_date(published)
+                        if parsed_url.scheme != "https" or parsed_url.netloc.lower() not in ("x.com", "twitter.com") or not date:
+                            continue
+                    except (ValueError, TypeError, AttributeError):
+                        continue
+                    title = social_title(title)
+                    if not title:
+                        continue
+                    account_rows.append(rec(f"X（@{handle}）", date, title, url, handle="@" + handle))
+                print(f"[apify_x] @{handle}（{actor_name}）回傳 {len(items)} 項，可用 {len(account_rows)} 則", flush=True)
+                if len(account_rows) < real / 2:
+                    raise ValueError("貼文格式不符")
+                if not account_rows and idx + 1 < len(APIFY_ACTORS):
+                    print(f"::warning title=apify_x::@{handle}（{actor_name}）無可用貼文，改試 {APIFY_ACTORS[idx + 1][0]}")
                     continue
-                title = social_title(title)
-                if not title:
-                    continue
-                account_rows.append(rec(f"X（@{handle}）", date, title, url, handle="@" + handle))
-            print(f"[apify_x] @{handle} 回傳 {len(items)} 項，可用 {len(account_rows)} 則", flush=True)
-            if len(account_rows) < real / 2:
-                raise ValueError("貼文格式不符")
-            rows.extend(account_rows)
-            succeeded += 1
-        except Exception as e:  # noqa: BLE001 — 保留其他帳號已取得的結果
-            code = f"HTTP {e.code}" if isinstance(e, urllib.error.HTTPError) else type(e).__name__
-            print(f"::warning title=apify_x::@{handle} 收集失敗：{code}")
+                rows.extend(account_rows)
+                succeeded += 1
+                break
+            except Exception as e:  # noqa: BLE001 — 主備援失敗時才記警告，保留其他帳號已取得的結果
+                code = f"HTTP {e.code}" if isinstance(e, urllib.error.HTTPError) else type(e).__name__
+                if idx + 1 < len(APIFY_ACTORS):
+                    print(f"::warning title=apify_x::@{handle}（{actor_name}）收集失敗：{code}，改試 {APIFY_ACTORS[idx + 1][0]}")
+                else:
+                    print(f"::warning title=apify_x::@{handle}（{actor_name}）收集失敗：{code}")
     if not rows:  # since 往前多抓一天，至少該重抓到最新一則；三帳號全空＝抓取壞了
         raise ValueError("Apify 沒有收集到任何貼文")
     return rows, succeeded
