@@ -190,7 +190,8 @@ class Parsers(unittest.TestCase):
     def test_apify_fallback_actor(self):
         today = dt.datetime.now(dt.timezone.utc).date().isoformat()
         limits = json.dumps({"data": {"current": {"monthlyUsageUsd": 0}, "monthlyUsageCycle": {"startAt": today}}})
-        tweet = {"id": "456", "text": "fallback ok", "createdAt": "Sat Dec 12 18:26:32 +0000 2026"}
+        tweet = {"full_text": "fallback ok", "created_at": "Sat Dec 12 18:26:32 +0000 2026",
+                 "url": "https://x.com/thsottiaux/status/456"}
         seen = []
 
         def fake_get(url, **kwargs):
@@ -198,7 +199,7 @@ class Parsers(unittest.TestCase):
                 return limits
             body = json.loads(kwargs["data"])
             seen.append((url, body))
-            if "xquik~" in url:
+            if "feedminer~" in url:
                 raise urllib.error.HTTPError(url, 400, "Bad Request", None, None)
             return json.dumps([tweet])
 
@@ -206,12 +207,12 @@ class Parsers(unittest.TestCase):
             rows, parsed = collect.apify_x(None)
             self.assertEqual(parsed, 3)
             self.assertEqual(len(rows), 3)
-            self.assertEqual(seen[0][1]["queryType"], "Latest")
-            self.assertEqual(seen[0][1]["lang"], "en")
-            self.assertIn("apidojo~", seen[1][0])
-            self.assertEqual(seen[1][1]["sort"], "Latest")
-            self.assertEqual(seen[1][1]["tweetLanguage"], "en")
-            self.assertIn("改試 apidojo", output.getvalue())
+            self.assertEqual(seen[0][1]["sort"], "Latest")
+            self.assertEqual(seen[0][1]["tweetLanguage"], "en")
+            self.assertFalse(seen[0][1]["includeReplies"])
+            self.assertIn("gentle_cloud~", seen[1][0])
+            self.assertEqual(seen[1][1]["result_count"], "20")
+            self.assertIn("改試 gentle_cloud", output.getvalue())
 
     def test_authorization_is_not_forwarded_on_redirect(self):
         seen = []

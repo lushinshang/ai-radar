@@ -387,11 +387,14 @@ def osint_reddit(_, now=None):
 APIFY_HANDLES = ("thsottiaux", "poteto", "mattpocockuk")
 APIFY_DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 APIFY_LIMITS = "https://api.apify.com/v2/users/me/limits"
-APIFY_ACTOR = "https://api.apify.com/v2/acts/xquik~x-tweet-scraper/run-sync-get-dataset-items?maxItems=20&timeout=150"
+APIFY_ACTOR = "https://api.apify.com/v2/acts/feedminer~x-tweet-scraper/run-sync-get-dataset-items?maxItems=20&timeout=150"
 APIFY_ACTORS = (
-    ("xquik", APIFY_ACTOR, lambda q: {"searchTerms": [q], "maxItems": 20, "queryType": "Latest", "lang": "en"}),
-    ("apidojo", "https://api.apify.com/v2/acts/apidojo~tweet-scraper/run-sync-get-dataset-items?maxItems=20&timeout=150",
-     lambda q: {"searchTerms": [q], "maxItems": 20, "sort": "Latest", "tweetLanguage": "en"}),
+    ("feedminer", APIFY_ACTOR,
+     lambda handle, since: {"searchTerms": [f"from:{handle} -filter:replies since:{since}"],
+                            "maxItems": 20, "sort": "Latest", "tweetLanguage": "en", "includeReplies": False}),
+    ("gentle_cloud", "https://api.apify.com/v2/acts/gentle_cloud~twitter-tweets-scraper/run-sync-get-dataset-items?maxItems=20&timeout=150",
+     lambda handle, since: {"start_urls": [{"url": f"https://x.com/{handle}"}],
+                            "since_date": since, "result_count": "20"}),
 )
 
 
@@ -436,10 +439,10 @@ def apify_x(_):
             code = f"HTTP {e.code}" if isinstance(e, urllib.error.HTTPError) else type(e).__name__
             print(f"::warning title=apify_x::預算檢查未通過：{code}")
             break
-        query = f"from:{handle} -filter:replies since:{apify_since(handle)}"
+        since = apify_since(handle)
         for idx, (actor_name, actor_url, build_payload) in enumerate(APIFY_ACTORS):
             try:
-                payload = build_payload(query)
+                payload = build_payload(handle, since)
                 items = json.loads(get(actor_url, data=json.dumps(payload).encode("utf-8"),
                                        headers={**headers, "Content-Type": "application/json"}, tries=1, timeout=180))
                 if not isinstance(items, list):
@@ -453,10 +456,16 @@ def apify_x(_):
                     real += 1
                     if not isinstance(item, dict):
                         continue
-                    ident, title, published = item.get("id"), item.get("text"), item.get("createdAt")
+                    url = item.get("url")
+                    ident = item.get("id")
+                    if not (isinstance(ident, str) and ident.strip()) and isinstance(url, str):
+                        m = re.search(r"/status/(\d+)", url)
+                        ident = m[1] if m else None
+                    title = item.get("text") if isinstance(item.get("text"), str) else item.get("full_text")
+                    published = item.get("createdAt") if isinstance(item.get("createdAt"), str) else item.get("created_at")
                     if not isinstance(ident, str) or not ident.strip() or not isinstance(title, str) or not title.strip() or not isinstance(published, str):
                         continue
-                    url = item.get("url") or f"https://x.com/{handle}/status/{ident}"
+                    url = url or f"https://x.com/{handle}/status/{ident}"
                     try:
                         parsed_url = urllib.parse.urlsplit(url)
                         date = feed_date(published)
