@@ -106,7 +106,13 @@ class Parsers(unittest.TestCase):
             calls.append((url, kwargs))
             if url == collect.APIFY_LIMITS:
                 return limits
-            handle = json.loads(kwargs["data"])["searchTerms"][0].split()[0][5:]
+            body = json.loads(kwargs["data"])
+            if "start_urls" in body:
+                handle = body["start_urls"][0]["url"].rsplit("/", 1)[-1]
+            elif "twitterHandles" in body:
+                handle = body["twitterHandles"][0]
+            else:
+                handle = body["searchTerms"][0].split()[0][5:]
             if handle == "poteto":
                 raise RuntimeError("secret_token")
             return json.dumps([{"noResults": True}, {"type": "mock_tweet"}, {"isReply": True}, tweet])
@@ -190,7 +196,7 @@ class Parsers(unittest.TestCase):
     def test_apify_fallback_actor(self):
         today = dt.datetime.now(dt.timezone.utc).date().isoformat()
         limits = json.dumps({"data": {"current": {"monthlyUsageUsd": 0}, "monthlyUsageCycle": {"startAt": today}}})
-        tweet = {"full_text": "fallback ok", "created_at": "Sat Dec 12 18:26:32 +0000 2026",
+        tweet = {"id": "456", "text": "fallback ok", "createdAt": "2026-12-12T18:26:32Z",
                  "url": "https://x.com/thsottiaux/status/456"}
         seen = []
 
@@ -199,7 +205,7 @@ class Parsers(unittest.TestCase):
                 return limits
             body = json.loads(kwargs["data"])
             seen.append((url, body))
-            if "feedminer~" in url:
+            if "gentle_cloud~" in url:
                 raise urllib.error.HTTPError(url, 400, "Bad Request", None, None)
             return json.dumps([tweet])
 
@@ -207,12 +213,12 @@ class Parsers(unittest.TestCase):
             rows, parsed = collect.apify_x(None)
             self.assertEqual(parsed, 3)
             self.assertEqual(len(rows), 3)
-            self.assertEqual(seen[0][1]["sort"], "Latest")
-            self.assertEqual(seen[0][1]["tweetLanguage"], "en")
-            self.assertFalse(seen[0][1]["includeReplies"])
-            self.assertIn("gentle_cloud~", seen[1][0])
-            self.assertEqual(seen[1][1]["result_count"], "20")
-            self.assertIn("改試 gentle_cloud", output.getvalue())
+            self.assertEqual(seen[0][1]["result_count"], "20")
+            self.assertIn("feedminer~", seen[1][0])
+            self.assertEqual(seen[1][1]["twitterHandles"], ["thsottiaux"])
+            self.assertEqual(seen[1][1]["tweetLanguage"], "en")
+            self.assertFalse(seen[1][1]["includeReplies"])
+            self.assertIn("改試 feedminer", output.getvalue())
 
     def test_authorization_is_not_forwarded_on_redirect(self):
         seen = []

@@ -387,14 +387,14 @@ def osint_reddit(_, now=None):
 APIFY_HANDLES = ("thsottiaux", "poteto", "mattpocockuk")
 APIFY_DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 APIFY_LIMITS = "https://api.apify.com/v2/users/me/limits"
-APIFY_ACTOR = "https://api.apify.com/v2/acts/feedminer~x-tweet-scraper/run-sync-get-dataset-items?maxItems=20&timeout=150"
+APIFY_ACTOR = "https://api.apify.com/v2/acts/gentle_cloud~twitter-tweets-scraper/run-sync-get-dataset-items?maxItems=20&timeout=150"
 APIFY_ACTORS = (
-    ("feedminer", APIFY_ACTOR,
-     lambda handle, since: {"searchTerms": [f"from:{handle} -filter:replies since:{since}"],
-                            "maxItems": 20, "sort": "Latest", "tweetLanguage": "en", "includeReplies": False}),
-    ("gentle_cloud", "https://api.apify.com/v2/acts/gentle_cloud~twitter-tweets-scraper/run-sync-get-dataset-items?maxItems=20&timeout=150",
+    ("gentle_cloud", APIFY_ACTOR,
      lambda handle, since: {"start_urls": [{"url": f"https://x.com/{handle}"}],
                             "since_date": since, "result_count": "20"}),
+    ("feedminer", "https://api.apify.com/v2/acts/feedminer~x-tweet-scraper/run-sync-get-dataset-items?maxItems=20&timeout=150",
+     lambda handle, since: {"twitterHandles": [handle],
+                            "maxItems": 20, "start": since, "tweetLanguage": "en", "includeReplies": False}),
 )
 
 
