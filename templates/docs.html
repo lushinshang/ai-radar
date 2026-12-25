@@ -32,7 +32,7 @@
     <li>RSS／Atom 來源每次只取近 14 天；Simon Willison 只收長文。</li>
     <li>Hugging Face Daily Papers 只收票數 10 以上（預設帶「研究」標籤）；GitHub Trending 只收 AI 相關並排除成人內容（預設帶「開源」標籤），日期為首次收到日。</li>
     <li>YouTube 只收 6 天內的影片，日期由相對時間換算；Bluesky 以貼文前 80 字當標題。</li>
-    <li>社群貼文：X 存本文前 80 字、Bluesky 與 X 皆移除 t.co 短網址並依詞邊界截斷；Reddit 用原標題。Apify 抓的三個帳號只收英文、不含回覆。</li>
+    <li>社群貼文：X 存本文前 80 字、Bluesky 與 X 皆移除 t.co 短網址並依詞邊界截斷；Reddit 用原標題。Apify 抓的三個帳號採 <code>gentle_cloud</code>（主抓）＋ <code>feedminer</code>（備援，支援免費方案），過濾 <code>isReply</code> 回覆（備援另限英文、不含回覆）。</li>
     <li>部分來源會擋自動程式的主機位址而顯示「本次失敗」，本站不繞過，沿用舊資料。</li>
     <li>網址移除 utm_* 追蹤參數，同一件事的多則報導不合併；資料匯出時會去除重複項目。</li>
     <li>標籤與分類只依標題用字與來源，不代表對內容的判斷。</li>
