@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="index, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>網站說明｜AI Radar</title>
+<meta name="description" content="AI Radar 彙整公開的 AI 消息，只收日期、標題與原始連結。">
+<link rel="icon" href="data:,">
+<style>
+:root{--canvas:#faf9f5;--surface:#f5f0e8;--card:#fff;--ink:#141413;--body:#3d3d3a;--muted:#6c6a64;--hairline:#e6dfd8;--soft:#ebe6df;
+  --accent:#cc785c;--active:#a9583e;--pill:#efe9de;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--canvas:#181715;--surface:#1f1e1b;--card:#252320;--ink:#faf9f5;--body:#e6dfd8;--muted:#a09d96;
+  --hairline:#383530;--soft:#2e2c28;--accent:#d9896e;--active:#cc785c;--pill:#2a2723}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{text-autospace:normal;margin:0;background:var(--canvas);color:var(--body);font:16px/1.6 -apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:0 16px}
+h1,h2,h3{color:var(--ink);font-family:Georgia,"Noto Serif TC","Songti TC",serif;line-height:1.3}
+h1{font-size:clamp(30px,6vw,44px);margin:0 0 8px;font-weight:600}
+h2{font-size:21px;margin:0;font-weight:600}
+a{color:var(--ink);overflow-wrap:anywhere}
+a:hover{color:var(--active)}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button,input,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--hairline);border-radius:8px;padding:8px 12px}
+button{cursor:pointer}
+button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#141413}
+.hero{background:var(--surface);border-bottom:1px solid var(--hairline);padding:32px 0 20px}
+.lead{margin:0 0 20px;color:var(--muted)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 20px;padding:0}
+.stats div{background:var(--card);border:1px solid var(--hairline);border-radius:12px;padding:12px}
+.stats dt{font-size:13px;color:var(--muted)}
+.stats dd{margin:0;font:600 26px/1.3 Georgia,serif;color:var(--ink)}
+nav,.chips,.tools{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.pill,.chip{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:4px 14px;border-radius:999px;text-decoration:none;font-size:14px}
+.pill{background:var(--pill)}
+.chip{border:1px solid var(--hairline);background:var(--card)}
+.pill:hover,.chip:hover{border-color:var(--accent)}
+.n{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.tools input{flex:1 1 220px;min-width:0}
+.seg{display:flex;gap:8px}
+.page-link{align-self:center;margin-left:8px;font-size:14px}
+.filterbar{display:none;gap:12px;align-items:center;background:var(--pill);border-radius:8px;padding:8px 14px}
+.alert{background:var(--pill);border:1px solid var(--active);border-radius:8px;padding:8px 14px;color:var(--ink)}
+.anchor{display:block;position:fixed;top:0;left:0}
+main{padding:16px 0 8px}
+details.group{border:1px solid var(--hairline);border-radius:12px;background:var(--surface);margin:0 0 12px;padding:0 12px}
+details.day{border-top:1px solid var(--soft)}
+details.day details.day{margin-left:18px}
+summary{display:flex;align-items:center;gap:10px;cursor:pointer;padding:12px 0;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"▸";color:var(--accent)}
+details[open]>summary::before{content:"▾"}
+summary .n{margin-left:auto}
+.cards{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:0 0 14px}
+@media (min-width:680px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.card{background:var(--card);border:1px solid var(--hairline);border-radius:10px;padding:12px 14px}
+.card:hover{border-color:var(--accent)}
+.meta{display:flex;justify-content:space-between;gap:8px;margin:0 0 4px;font-size:13px;color:var(--muted)}
+.title{text-decoration:none;font-weight:500}
+.title:hover{text-decoration:underline}
+.more{font-size:12px;color:var(--muted);margin:6px 0 0}
+.empty{color:var(--muted)}
+footer{border-top:1px solid var(--hairline);padding:20px 0 48px;font-size:14px;color:var(--muted)}
+footer a{color:var(--muted)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:600px;font-size:14px}
+th,td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--hairline);white-space:nowrap}
+th{color:var(--muted)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+/* 首頁時間軸與篩選控制 */
+.skip-link{position:fixed;z-index:10;left:12px;top:12px;transform:translateY(-200%);background:var(--card);color:var(--ink);border:2px solid var(--active);border-radius:8px;padding:8px 14px}
+.skip-link:focus{transform:none}
+.header-row{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.header-row nav{margin:0}
+.stats button,.stats>div{background:var(--card);border:1px solid var(--hairline);border-radius:12px;padding:12px;text-align:left}
+.stats button span,.stats>div span{display:block;font-size:13px;color:var(--muted)}
+.stats strong{font-variant-numeric:tabular-nums;display:block;font:600 26px/1.3 Georgia,serif;color:var(--ink)}
+.stats button[aria-pressed=true]{border:2px solid var(--active);background:var(--pill)}
+.seg{display:inline-flex;flex-wrap:wrap;gap:0;background:var(--soft);border:1px solid var(--active);border-radius:9px;padding:3px}
+.seg button{border:0;background:transparent;border-radius:6px;padding:6px 12px}
+.seg button[aria-pressed=true]{background:var(--active);color:var(--canvas)}
+.chip[aria-pressed=true]{border-color:var(--active);background:var(--pill)}
+.check{visibility:hidden;color:var(--active);font-weight:bold}
+.chip[aria-pressed=true] .check{visibility:visible}
+.result-bar,#filters{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.result-bar{margin-top:12px}.result-bar p{margin:0}
+.filter-token{font-size:13px;padding:4px 10px;border-color:var(--active);border-radius:999px}
+.latest-heading{margin-bottom:20px}.timeline{margin-bottom:24px;content-visibility:auto;contain-intrinsic-size:auto 320px}.timeline h2{margin-bottom:12px}
+.show-all{border-color:var(--active)}
+.empty-card{background:var(--surface);border:1px solid var(--hairline);border-radius:12px;padding:20px}
+.empty-card p:first-child{font-weight:600;color:var(--ink)}
+
+
+/* 首頁控制列與卡片 */
+html{scrollbar-gutter:stable}
+.sticky-tools{position:sticky;top:0;z-index:5;background:var(--surface);border-bottom:1px solid var(--hairline)}
+.sticky-tools .tools{align-items:center;margin:0 auto;padding-top:8px;padding-bottom:8px}
+.search-box{position:relative;flex:1 1 220px;min-width:0}
+.search-box input{width:100%;padding-right:38px}
+.search-box input::-webkit-search-cancel-button{appearance:none;-webkit-appearance:none}
+#q-clear{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:var(--active);font-size:22px;line-height:1;padding:4px 8px}
+.timeline,#latest{scroll-margin-top:100px}
+a.title:visited{color:#80695f}
+@media (prefers-color-scheme:dark){a.title:visited{color:#bca59a}}
+.ext{display:inline-block;margin-left:5px;color:var(--muted);font-size:.85em}
+.card-tags{display:flex;flex-wrap:wrap;gap:5px}
+.card-tags:not(:empty){margin-top:8px}
+.card-tag{background:var(--pill);color:var(--body);border-radius:999px;padding:1px 8px;font-size:12px}
+.source-more{align-self:start;border-color:var(--active);font-size:14px;text-align:left}
+@media (max-width:640px){
+  .hero{padding:16px 0 8px}
+  .lead{margin-bottom:10px;font-size:14px}
+  .stats{gap:6px;margin-bottom:10px}
+  .stats button,.stats>div{display:flex;align-items:baseline;justify-content:center;gap:6px;padding:5px}
+  .stats button span,.stats>div span{font-size:12px}
+  .stats strong{font-size:18px}
+  .categories,.chips{display:flex;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .categories::-webkit-scrollbar,.chips::-webkit-scrollbar{display:none}
+  .categories button,.chips .chip{flex:none;white-space:nowrap}
+  .sticky-tools .tools{gap:5px;padding-top:5px;padding-bottom:5px}
+  .sticky-tools .search-box{flex:1 1 100%}
+  .sticky-tools .seg button{padding:4px 9px}
+  .timeline,#latest{scroll-margin-top:120px}
+  main{padding-top:8px}
+  .latest-heading{margin-bottom:10px}
+  .timeline{margin-bottom:16px}
+  .timeline h2{margin-bottom:8px}
+  .cards{gap:8px;padding-bottom:8px}
+  .card{padding:9px 12px}
+}
+
+/* 歷史查詢載入狀態 */
+.skeleton-card{height:92px;border:1px solid var(--hairline);border-radius:10px;background:var(--soft);animation:skeleton-pulse 1.5s ease-in-out infinite}
+@keyframes skeleton-pulse{50%{opacity:.5}}
+@media (prefers-reduced-motion:reduce){.skeleton-card{animation:none}}
+#results{scroll-margin-top:120px}
+
+.badge-new{background:var(--active);color:var(--canvas);border-radius:4px;padding:0 5px;font-size:12px}
+#count,#new-count,.show-all,.source-more{font-variant-numeric:tabular-nums}
+
+/* JavaScript 下使用精簡選單；無 JavaScript 時保留標籤連結。 */
+html.js .chips{display:none}
+html:not(.js) .select-filters{display:none}
+.select-filters{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.select-filters select{min-height:44px;max-width:100%;min-width:0;flex:1 1 180px;border-color:var(--active);background:var(--card);color:var(--ink)}
+
+</style>
+</head>
+<body>
+<header class="hero"><div class="wrap">
+  <h1>網站說明</h1>
+  <p class="lead">AI Radar 彙整公開的 AI 消息，只收日期、標題與原始連結，不轉載內文、不做研判。</p>
+  <nav><a class="pill" href="index.html">最新消息</a><a class="pill" href="history.html">歷史查詢</a></nav>
+</div></header>
+<div class="wrap">
+<main>
+  <h2>更新時間</h2>
+  <p>排定每天臺北時間 07:00、11:00、15:00、19:00 前更新（約提早 20 分鐘觸發，另有 GitHub 排程保底），不保證準時。超過 18 小時沒有更新時首頁會顯示警示。本頁產生於 2026-12-27 06:59。</p>
+  <h2>收錄來源（58）</h2>
+  <div class="scroll"><table><thead><tr><th>來源</th><th>分類</th><th>地區</th><th>取得方式</th><th>狀態</th><th>最後成功</th><th>最新一則</th></tr></thead><tbody><tr><td>OpenAI</td><td>官方與研究</td><td>國際</td><td>RSS／Atom</td><td>正常</td><td>2026-12-27 06:57</td><td>2026-12-23</td></tr><tr><td>Google DeepMind</td><td>官方與研究</td><td>國際</td><td>RSS／Atom</td><td>正常</td><td>2026-12-27 06:57</td><td>2026-12-22</td></tr><tr><td>Google AI</td><td>官方與研究</td><td>國際</td><td>RSS／Atom</td><td>正常</td><td>2026-12-27 06:57</td><td>2026-12-22</td></tr><tr><td>Google Research</td><td>官方與研究</td><td>國際</td><td>RSS／Atom</td><td>正常</td><td>2026-12-27 06:57</td><td>2026-12-19</td></tr><tr><td>Microsoft Research</td><td>官方與研究</td><td>國際</td><td>RSS／Atom</td><td>正常</td><td>2026-12-27 06:57</td><td>2026-12-15</td></tr><tr><td>NVIDIA</td><td>官方與研究</td><td>國際</td><td>RSS／Atom</td><td>正常</td><td>2026-12-27 06:57</td><td>2026-12-15</td></tr><tr><td>Hugging Face</td><td>官方與研究</td><td>國際</td><td>RSS／Atom</td><td>筆數異常</td><td>2026-12-27 06:57</td><td>2026-12-22</td></tr><tr><td>AWS Machine Learning</td><td>官方與研究</td><td>國際</td><td>RSS／Atom</td><td>正常</td><td>2026-12-27 06:57</td><td>2026-12-24</td></tr><tr><td>Simon Willison</td><td>部落格與電子報</td><td>國際</td><td>RSS／Atom</td><td>正常</td><td>2026-12-27 06:57</td><td>2026-12-22</td></tr><tr><td>Andrej Karpathy</td><td>部落格與電子報</td><td>國際</td><td>RSS／Atom</td><td>正常</td><td>2026-12-27 06:57</td><td></td></tr><tr><td>Sebastian Raschka</td><td>部落格與電子報</td><td>國際</td><td>RSS／Atom</td><td>正常</td><td>2026-12-27 06:57</td><td>2026-12-22</td></tr><tr><td>Interconnects</td><td>部落格與電子報</td><td>國際</td><td>RSS／Atom</td><td>正常</td><td>2026-12-27 06:57</td><td>2026-12-19</td></tr><tr><td>Lil&#x27;Log</td><td>部落格與電子報</td><td>國際</td><td>RSS／Atom</td><td>正常</td><td>2026-12-27 06:57</td><td></td></tr><tr><td>Hamel Husain</td><td>部落格與電子報</td><td>國際</td><td>RSS／Atom</td><td>正常</td><td>2026-12-27 06:57</td><td>2026-12-17</td></tr><tr><td>Eugene Yan</td><td>部落格與電子報</td><td>國際</td><td>RSS／Atom</td><td>正常</td><td>2026-12-27 06:57</td><td>2026-12-26</td></tr><tr><td>Latent Space</td><td>部落格與電子報</td><td>國際</td><td>RSS／Atom</td><td>正常</td><td>2026-12-27 06:57</td><td>2026-12-25</td></tr><tr><td>One Useful Thing</td><td>部落格與電子報</td><td>國際</td><td>RSS／Atom</td><td>正常</td><td>2026-12-27 06:57</td><td>2026-12-22</td></tr><tr><td>Dwarkesh Podcast</td><td>部落格與電子報</td><td>國際</td><td>RSS／Atom</td><td>正常</td><td>2026-12-27 06:57</td><td>2026-12-23</td></tr><tr><td>Import AI</td><td>部落格與電子報</td><td>國際</td><td>RSS／Atom</td><td>正常</td><td>2026-12-27 06:57</td><td></td></tr><tr><td>Zvi Mowshowitz</td><td>部落格與電子報</td><td>國際</td><td>RSS／Atom</td><td>正常</td><td>2026-12-27 06:57</td><td>2026-12-27</td></tr><tr><td>Center for AI Safety</td><td>安全與治理</td><td>國際</td><td>RSS／Atom</td><td>正常</td><td>2026-12-27 06:57</td><td>2026-12-17</td></tr><tr><td>Embrace The Red</td><td>安全與治理</td><td>國際</td><td>RSS／Atom</td><td>正常</td><td>2026-12-27 06:57</td><td></td></tr><tr><td>ihower</td><td>部落格與電子報</td><td>臺灣</td><td>RSS／Atom</td><td>正常</td><td>2026-12-27 06:57</td><td>2026-12-23</td></tr><tr><td>Ray（israynotarray）</td><td>部落格與電子報</td><td>臺灣</td><td>RSS／Atom</td><td>正常</td><td>2026-12-27 06:57</td><td></td></tr><tr><td>AI Hero</td><td>部落格與電子報</td><td>國際</td><td>RSS／Atom</td><td>正常</td><td>2026-12-27 06:57</td><td>2026-12-22</td></tr><tr><td>MIT Technology Review</td><td>國際媒體</td><td>國際</td><td>RSS／Atom</td><td>正常</td><td>2026-12-27 06:57</td><td>2026-12-24</td></tr><tr><td>TechCrunch</td><td>國際媒體</td><td>國際</td><td>RSS／Atom</td><td>正常</td><td>2026-12-27 06:57</td><td>2026-12-27</td></tr><tr><td>IEEE Spectrum</td><td>國際媒體</td><td>國際</td><td>RSS／Atom</td><td>正常</td><td>2026-12-27 06:57</td><td>2026-12-26</td></tr><tr><td>TechXplore</td><td>國際媒體</td><td>國際</td><td>RSS／Atom</td><td>正常</td><td>2026-12-27 06:57</td><td>2026-12-25</td></tr><tr><td>The Verge</td><td>國際媒體</td><td>國際</td><td>RSS／Atom</td><td>正常</td><td>2026-12-27 06:57</td><td>2026-12-25</td></tr><tr><td>Ars Technica</td><td>國際媒體</td><td>國際</td><td>RSS／Atom</td><td>正常</td><td>2026-12-27 06:57</td><td>2026-12-24</td></tr><tr><td>Wired</td><td>國際媒體</td><td>國際</td><td>RSS／Atom</td><td>正常</td><td>2026-12-27 06:57</td><td>2026-12-26</td></tr><tr><td>科技報橘</td><td>臺灣媒體</td><td>臺灣</td><td>RSS／Atom</td><td>正常</td><td>2026-12-27 06:57</td><td>2026-12-26</td></tr><tr><td>趨勢科技</td><td>安全與治理</td><td>臺灣</td><td>RSS／Atom</td><td>正常</td><td>2026-12-27 06:57</td><td></td></tr><tr><td>The Hacker News</td><td>安全與治理</td><td>國際</td><td>RSS／Atom</td><td>正常</td><td>2026-12-27 06:57</td><td>2026-12-25</td></tr><tr><td>Unit 42</td><td>安全與治理</td><td>國際</td><td>RSS／Atom</td><td>正常</td><td>2026-12-27 06:57</td><td>2026-12-22</td></tr><tr><td>NIST</td><td>安全與治理</td><td>國際</td><td>RSS／Atom</td><td>正常</td><td>2026-12-27 06:57</td><td>2026-12-17</td></tr><tr><td>OWASP GenAI</td><td>安全與治理</td><td>國際</td><td>RSS／Atom</td><td>正常</td><td>2026-12-27 06:57</td><td></td></tr><tr><td>Alignment Forum</td><td>安全與治理</td><td>國際</td><td>RSS／Atom</td><td>正常</td><td>2026-12-27 06:57</td><td>2026-12-23</td></tr><tr><td>AI Incident Database</td><td>安全與治理</td><td>國際</td><td>RSS／Atom</td><td>正常</td><td>2026-12-27 06:57</td><td>2026-12-21</td></tr><tr><td>Hacker News</td><td>部落格與電子報</td><td>國際</td><td>RSS／Atom</td><td>正常</td><td>2026-12-27 06:58</td><td>2026-12-23</td></tr><tr><td>Ethan Mollick（Bluesky）</td><td>部落格與電子報</td><td>國際</td><td>RSS／Atom</td><td>正常</td><td>2026-12-27 06:58</td><td>2026-12-26</td></tr><tr><td>Melanie Mitchell（Bluesky）</td><td>部落格與電子報</td><td>國際</td><td>RSS／Atom</td><td>正常</td><td>2026-12-27 06:58</td><td>2026-12-24</td></tr><tr><td>唐鳳（Bluesky）</td><td>部落格與電子報</td><td>臺灣</td><td>RSS／Atom</td><td>正常</td><td>2026-12-27 06:58</td><td>2026-12-23</td></tr><tr><td>李宏毅（YouTube）</td><td>部落格與電子報</td><td>臺灣</td><td>解析網頁</td><td>正常</td><td>2026-12-27 06:58</td><td></td></tr><tr><td>陳縕儂（YouTube）</td><td>部落格與電子報</td><td>臺灣</td><td>解析網頁</td><td>正常</td><td>2026-12-27 06:58</td><td></td></tr><tr><td>X（Apify）</td><td>社群（X、Reddit）</td><td>國際</td><td>Apify</td><td>正常</td><td>2026-12-27 06:58</td><td>2026-12-27</td></tr><tr><td>X</td><td>社群（X、Reddit）</td><td>國際</td><td>JSON feed</td><td>正常</td><td>2026-12-27 06:58</td><td>2026-12-19</td></tr><tr><td>Reddit</td><td>社群（X、Reddit）</td><td>國際</td><td>JSON feed</td><td>正常</td><td>2026-12-27 06:58</td><td>2026-12-26</td></tr><tr><td>GitHub Trending</td><td>開源專案</td><td>國際</td><td>解析網頁</td><td>正常</td><td>2026-12-27 06:58</td><td>2026-12-26</td></tr><tr><td>HF Daily Papers</td><td>論文</td><td>國際</td><td>JSON API</td><td>正常</td><td>2026-12-27 06:58</td><td>2026-12-25</td></tr><tr><td>OpenAI Developers</td><td>官方與研究</td><td>國際</td><td>解析網頁</td><td>正常</td><td>2026-12-27 06:58</td><td>2026-12-21</td></tr><tr><td>UK AI Security Institute</td><td>安全與治理</td><td>國際</td><td>解析網頁</td><td>正常</td><td>2026-12-27 06:58</td><td></td></tr><tr><td>Anthropic</td><td>官方與研究</td><td>國際</td><td>解析網頁</td><td>正常</td><td>2026-12-27 06:58</td><td>2026-12-23</td></tr><tr><td>科技新報</td><td>臺灣媒體</td><td>臺灣</td><td>RSS／Atom</td><td>正常</td><td>2026-12-27 06:59</td><td>2026-12-26</td></tr><tr><td>iThome</td><td>臺灣媒體</td><td>臺灣</td><td>RSS／Atom</td><td>正常</td><td>2026-12-27 06:59</td><td>2026-12-25</td></tr><tr><td>資安人</td><td>臺灣媒體</td><td>臺灣</td><td>解析網頁</td><td>正常</td><td>2026-12-27 06:59</td><td>2026-12-23</td></tr><tr><td>中央社</td><td>臺灣媒體</td><td>臺灣</td><td>網站地圖</td><td>正常</td><td>2026-12-27 06:59</td><td>2026-12-26</td></tr></tbody></table></div>
+  <h2>Apify 餘額</h2><p>剩餘 <strong>US$3.994</strong>（已用 US$1.006／每月額度 US$5.00）；目前累積上限 US$2.56（週期開始起每天 US$0.16，超過就暫停抓取）。週期 2026-12-11 至 2027-01-10，查詢時間 2026-12-27 06:58（臺北）。</p>
+  <h2>收錄規則</h2>
+  <ul>
+    <li>AI 專門的來源整個收；綜合性來源只收標題命中 AI 關鍵字者（並排除太陽黑子等非 AI 離題詞）。</li>
+    <li>中央社每天最多 3 則（不收只提到輝達或算力的標題）；科技新報僅收 AI 分類。</li>
+    <li>AI Incident Database 在首頁收為專屬「AI 事件週彙整」分類，不混入預設時間軸。</li>
+    <li>RSS／Atom 來源每次只取近 14 天；Simon Willison 只收長文。</li>
+    <li>Hugging Face Daily Papers 只收票數 10 以上（預設帶「研究」標籤）；GitHub Trending 只收 AI 相關並排除成人內容（預設帶「開源」標籤），日期為首次收到日。</li>
+    <li>YouTube 只收 6 天內的影片，日期由相對時間換算；Bluesky 以貼文前 80 字當標題。</li>
+    <li>社群貼文：X 存本文前 80 字、Bluesky 與 X 皆移除 t.co 短網址並依詞邊界截斷；Reddit 用原標題。Apify 抓的三個帳號採 <code>gentle_cloud</code>（主抓）＋ <code>feedminer</code>（備援，支援免費方案），過濾 <code>isReply</code> 回覆（備援另限英文、不含回覆）。</li>
+    <li>部分來源會擋自動程式的主機位址而顯示「本次失敗」，本站不繞過，沿用舊資料。</li>
+    <li>網址移除 utm_* 追蹤參數，同一件事的多則報導不合併；資料匯出時會去除重複項目。</li>
+    <li>標籤與分類只依標題用字與來源，不代表對內容的判斷。</li>
+    <li>資安人沒有發布日，顯示本站首次收到的日期。</li>
+    <li>資料自 2026-12-11 起。規則全文：<a href="https://github.com/lushinshang/ai-radar/blob/main/rules.py">rules.py</a></li>
+  </ul>
+  <h2>設計文件</h2>
+  <p><a href="docs/PRD.html">產品需求（PRD）</a>、<a href="docs/SDD.html">系統設計（SDD）</a>、<a href="docs/flow.html">系統流程圖</a></p>
+  <h2>更正與下架</h2>
+  <p>內容有誤或需要下架，請<a href="https://github.com/lushinshang/ai-radar/issues">開 GitHub issue</a>，7 天內處理。</p>
+</main>
+<footer><p>標題與內容權利屬原出處。</p></footer>
+</div>
+</body>
+</html>
