@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>歷史查詢｜AI Radar</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--canvas:#faf9f5;--surface:#f5f0e8;--card:#fff;--ink:#141413;--body:#3d3d3a;--muted:#6c6a64;--hairline:#e6dfd8;--soft:#ebe6df;
+  --accent:#cc785c;--active:#a9583e;--pill:#efe9de;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--canvas:#181715;--surface:#1f1e1b;--card:#252320;--ink:#faf9f5;--body:#e6dfd8;--muted:#a09d96;
+  --hairline:#383530;--soft:#2e2c28;--accent:#d9896e;--active:#cc785c;--pill:#2a2723}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{text-autospace:normal;margin:0;background:var(--canvas);color:var(--body);font:16px/1.6 -apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:0 16px}
+h1,h2,h3{color:var(--ink);font-family:Georgia,"Noto Serif TC","Songti TC",serif;line-height:1.3}
+h1{font-size:clamp(30px,6vw,44px);margin:0 0 8px;font-weight:600}
+h2{font-size:21px;margin:0;font-weight:600}
+a{color:var(--ink);overflow-wrap:anywhere}
+a:hover{color:var(--active)}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button,input,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--hairline);border-radius:8px;padding:8px 12px}
+button{cursor:pointer}
+button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#141413}
+.hero{background:var(--surface);border-bottom:1px solid var(--hairline);padding:32px 0 20px}
+.lead{margin:0 0 20px;color:var(--muted)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 20px;padding:0}
+.stats div{background:var(--card);border:1px solid var(--hairline);border-radius:12px;padding:12px}
+.stats dt{font-size:13px;color:var(--muted)}
+.stats dd{margin:0;font:600 26px/1.3 Georgia,serif;color:var(--ink)}
+nav,.chips,.tools{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.pill,.chip{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:4px 14px;border-radius:999px;text-decoration:none;font-size:14px}
+.pill{background:var(--pill)}
+.chip{border:1px solid var(--hairline);background:var(--card)}
+.pill:hover,.chip:hover{border-color:var(--accent)}
+.n{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.tools input{flex:1 1 220px;min-width:0}
+.seg{display:flex;gap:8px}
+.page-link{align-self:center;margin-left:8px;font-size:14px}
+.filterbar{display:none;gap:12px;align-items:center;background:var(--pill);border-radius:8px;padding:8px 14px}
+.alert{background:var(--pill);border:1px solid var(--active);border-radius:8px;padding:8px 14px;color:var(--ink)}
+.anchor{display:block;position:fixed;top:0;left:0}
+main{padding:16px 0 8px}
+details.group{border:1px solid var(--hairline);border-radius:12px;background:var(--surface);margin:0 0 12px;padding:0 12px}
+details.day{border-top:1px solid var(--soft)}
+details.day details.day{margin-left:18px}
+summary{display:flex;align-items:center;gap:10px;cursor:pointer;padding:12px 0;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"▸";color:var(--accent)}
+details[open]>summary::before{content:"▾"}
+summary .n{margin-left:auto}
+.cards{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:0 0 14px}
+@media (min-width:680px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.card{background:var(--card);border:1px solid var(--hairline);border-radius:10px;padding:12px 14px}
+.card:hover{border-color:var(--accent)}
+.meta{display:flex;justify-content:space-between;gap:8px;margin:0 0 4px;font-size:13px;color:var(--muted)}
+.title{text-decoration:none;font-weight:500}
+.title:hover{text-decoration:underline}
+.more{font-size:12px;color:var(--muted);margin:6px 0 0}
+.empty{color:var(--muted)}
+footer{border-top:1px solid var(--hairline);padding:20px 0 48px;font-size:14px;color:var(--muted)}
+footer a{color:var(--muted)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:600px;font-size:14px}
+th,td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--hairline);white-space:nowrap}
+th{color:var(--muted)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+/* 首頁時間軸與篩選控制 */
+.skip-link{position:fixed;z-index:10;left:12px;top:12px;transform:translateY(-200%);background:var(--card);color:var(--ink);border:2px solid var(--active);border-radius:8px;padding:8px 14px}
+.skip-link:focus{transform:none}
+.header-row{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.header-row nav{margin:0}
+.stats button,.stats>div{background:var(--card);border:1px solid var(--hairline);border-radius:12px;padding:12px;text-align:left}
+.stats button span,.stats>div span{display:block;font-size:13px;color:var(--muted)}
+.stats strong{font-variant-numeric:tabular-nums;display:block;font:600 26px/1.3 Georgia,serif;color:var(--ink)}
+.stats button[aria-pressed=true]{border:2px solid var(--active);background:var(--pill)}
+.seg{display:inline-flex;flex-wrap:wrap;gap:0;background:var(--soft);border:1px solid var(--active);border-radius:9px;padding:3px}
+.seg button{border:0;background:transparent;border-radius:6px;padding:6px 12px}
+.seg button[aria-pressed=true]{background:var(--active);color:var(--canvas)}
+.chip[aria-pressed=true]{border-color:var(--active);background:var(--pill)}
+.check{visibility:hidden;color:var(--active);font-weight:bold}
+.chip[aria-pressed=true] .check{visibility:visible}
+.result-bar,#filters{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.result-bar{margin-top:12px}.result-bar p{margin:0}
+.filter-token{font-size:13px;padding:4px 10px;border-color:var(--active);border-radius:999px}
+.latest-heading{margin-bottom:20px}.timeline{margin-bottom:24px;content-visibility:auto;contain-intrinsic-size:auto 320px}.timeline h2{margin-bottom:12px}
+.show-all{border-color:var(--active)}
+.empty-card{background:var(--surface);border:1px solid var(--hairline);border-radius:12px;padding:20px}
+.empty-card p:first-child{font-weight:600;color:var(--ink)}
+
+
+/* 首頁控制列與卡片 */
+html{scrollbar-gutter:stable}
+.sticky-tools{position:sticky;top:0;z-index:5;background:var(--surface);border-bottom:1px solid var(--hairline)}
+.sticky-tools .tools{align-items:center;margin:0 auto;padding-top:8px;padding-bottom:8px}
+.search-box{position:relative;flex:1 1 220px;min-width:0}
+.search-box input{width:100%;padding-right:38px}
+.search-box input::-webkit-search-cancel-button{appearance:none;-webkit-appearance:none}
+#q-clear{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:var(--active);font-size:22px;line-height:1;padding:4px 8px}
+.timeline,#latest{scroll-margin-top:100px}
+a.title:visited{color:#80695f}
+@media (prefers-color-scheme:dark){a.title:visited{color:#bca59a}}
+.ext{display:inline-block;margin-left:5px;color:var(--muted);font-size:.85em}
+.card-tags{display:flex;flex-wrap:wrap;gap:5px}
+.card-tags:not(:empty){margin-top:8px}
+.card-tag{background:var(--pill);color:var(--body);border-radius:999px;padding:1px 8px;font-size:12px}
+.source-more{align-self:start;border-color:var(--active);font-size:14px;text-align:left}
+@media (max-width:640px){
+  .hero{padding:16px 0 8px}
+  .lead{margin-bottom:10px;font-size:14px}
+  .stats{gap:6px;margin-bottom:10px}
+  .stats button,.stats>div{display:flex;align-items:baseline;justify-content:center;gap:6px;padding:5px}
+  .stats button span,.stats>div span{font-size:12px}
+  .stats strong{font-size:18px}
+  .categories,.chips{display:flex;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .categories::-webkit-scrollbar,.chips::-webkit-scrollbar{display:none}
+  .categories button,.chips .chip{flex:none;white-space:nowrap}
+  .sticky-tools .tools{gap:5px;padding-top:5px;padding-bottom:5px}
+  .sticky-tools .search-box{flex:1 1 100%}
+  .sticky-tools .seg button{padding:4px 9px}
+  .timeline,#latest{scroll-margin-top:120px}
+  main{padding-top:8px}
+  .latest-heading{margin-bottom:10px}
+  .timeline{margin-bottom:16px}
+  .timeline h2{margin-bottom:8px}
+  .cards{gap:8px;padding-bottom:8px}
+  .card{padding:9px 12px}
+}
+
+/* 歷史查詢載入狀態 */
+.skeleton-card{height:92px;border:1px solid var(--hairline);border-radius:10px;background:var(--soft);animation:skeleton-pulse 1.5s ease-in-out infinite}
+@keyframes skeleton-pulse{50%{opacity:.5}}
+@media (prefers-reduced-motion:reduce){.skeleton-card{animation:none}}
+#results{scroll-margin-top:120px}
+
+.badge-new{background:var(--active);color:var(--canvas);border-radius:4px;padding:0 5px;font-size:12px}
+#count,#new-count,.show-all,.source-more{font-variant-numeric:tabular-nums}
+
+/* JavaScript 下使用精簡選單；無 JavaScript 時保留標籤連結。 */
+html.js .chips{display:none}
+html:not(.js) .select-filters{display:none}
+.select-filters{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.select-filters select{min-height:44px;max-width:100%;min-width:0;flex:1 1 180px;border-color:var(--active);background:var(--card);color:var(--ink)}
+
+</style>
+</head>
+<body>
+<a class="skip-link" href="#results">跳到查詢結果</a>
+<header class="hero"><div class="wrap">
+  <div class="header-row"><h1>歷史查詢</h1><nav aria-label="網站導覽"><a class="page-link" href="index.html">最新消息</a><a class="page-link" href="docs.html">網站說明</a></nav></div>
+  <p class="lead">資料自 2026-12-11 起收集。</p>
+  <nav class="seg categories" aria-label="分類"><button type="button" data-group="" aria-pressed="true">全部</button><button type="button" data-group="official" aria-pressed="false">官方與研究</button><button type="button" data-group="papers" aria-pressed="false">論文</button><button type="button" data-group="media" aria-pressed="false">國際媒體</button><button type="button" data-group="tw" aria-pressed="false">臺灣媒體</button><button type="button" data-group="blog" aria-pressed="false">部落格與電子報</button><button type="button" data-group="social" aria-pressed="false">社群（X、Reddit）</button><button type="button" data-group="open" aria-pressed="false">開源專案</button><button type="button" data-group="safety" aria-pressed="false">安全與治理</button><button type="button" data-group="incidents" aria-pressed="false">AI 事件週彙整</button></nav>
+</div></header>
+<div class="sticky-tools"><div class="wrap tools">
+  <select id="month" aria-label="月份"></select>
+  <div class="search-box"><input type="search" id="q" placeholder="搜尋標題或來源" aria-label="搜尋標題或來源"><button type="button" id="q-clear" aria-label="清除搜尋" hidden>×</button></div>
+  <div class="seg" role="group" aria-label="地區"><button type="button" data-region="" aria-pressed="true">全部</button><button type="button" data-region="tw" aria-pressed="false">臺灣</button><button type="button" data-region="intl" aria-pressed="false">國際</button></div>
+</div></div>
+<div class="wrap">
+  <div class="result-bar"><p id="count" role="status">資料載入中…</p></div>
+  <main id="results" tabindex="-1" aria-busy="true"><h2 class="latest-heading">查詢結果</h2>
+    <div class="cards" id="skeleton" aria-hidden="true"><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div></div>
+    <div id="list"></div><div class="empty-card" id="empty" hidden><p>目前沒有符合條件的消息。</p><p>試試其他月份、分類或搜尋詞。</p><button type="button" id="clear">清除所有篩選</button></div><button type="button" id="more" hidden>顯示更多</button>
+    <noscript>歷史查詢需要 JavaScript 才能載入資料。</noscript>
+  </main>
+  <footer><p>標題與內容權利屬原出處。內容有誤或需要下架，請<a href="https://github.com/lushinshang/ai-radar/issues">開 GitHub issue</a>，7 天內處理。</p></footer>
+</div>
+<script>
+const $ = id => document.getElementById(id), $$ = s => [...document.querySelectorAll(s)];
+const sourceMap = {"OpenAI": ["official", "intl"], "Google DeepMind": ["official", "intl"], "Google AI": ["official", "intl"], "Google Research": ["official", "intl"], "Microsoft Research": ["official", "intl"], "NVIDIA": ["official", "intl"], "Hugging Face": ["official", "intl"], "AWS Machine Learning": ["official", "intl"], "Simon Willison": ["blog", "intl"], "Andrej Karpathy": ["blog", "intl"], "Sebastian Raschka": ["blog", "intl"], "Interconnects": ["blog", "intl"], "Lil'Log": ["blog", "intl"], "Hamel Husain": ["blog", "intl"], "Eugene Yan": ["blog", "intl"], "Latent Space": ["blog", "intl"], "One Useful Thing": ["blog", "intl"], "Dwarkesh Podcast": ["blog", "intl"], "Import AI": ["blog", "intl"], "Zvi Mowshowitz": ["blog", "intl"], "Center for AI Safety": ["safety", "intl"], "Embrace The Red": ["safety", "intl"], "ihower": ["blog", "tw"], "Ray\uff08israynotarray\uff09": ["blog", "tw"], "AI Hero": ["blog", "intl"], "MIT Technology Review": ["media", "intl"], "TechCrunch": ["media", "intl"], "IEEE Spectrum": ["media", "intl"], "TechXplore": ["media", "intl"], "The Verge": ["media", "intl"], "Ars Technica": ["media", "intl"], "Wired": ["media", "intl"], "\u79d1\u6280\u5831\u6a58": ["tw", "tw"], "\u8da8\u52e2\u79d1\u6280": ["safety", "tw"], "The Hacker News": ["safety", "intl"], "Unit 42": ["safety", "intl"], "NIST": ["safety", "intl"], "OWASP GenAI": ["safety", "intl"], "Alignment Forum": ["safety", "intl"], "AI Incident Database": ["safety", "intl"], "Hacker News": ["blog", "intl"], "Ethan Mollick\uff08Bluesky\uff09": ["blog", "intl"], "Melanie Mitchell\uff08Bluesky\uff09": ["blog", "intl"], "\u5510\u9cf3\uff08Bluesky\uff09": ["blog", "tw"], "\u674e\u5b8f\u6bc5\uff08YouTube\uff09": ["blog", "tw"], "\u9673\u7e15\u5102\uff08YouTube\uff09": ["blog", "tw"], "X\uff08Apify\uff09": ["social", "intl"], "X": ["social", "intl"], "Reddit": ["social", "intl"], "OpenAI Developers": ["official", "intl"], "UK AI Security Institute": ["safety", "intl"], "Anthropic": ["official", "intl"], "\u79d1\u6280\u65b0\u5831": ["tw", "tw"], "iThome": ["tw", "tw"], "\u8cc7\u5b89\u4eba": ["tw", "tw"], "\u4e2d\u592e\u793e": ["tw", "tw"], "HF Daily Papers": ["papers", "intl"], "GitHub Trending": ["open", "intl"], "\u79d1\u6280\u65b0\u5831 AI": ["tw", "tw"], "X\uff08@karpathy\uff09": ["social", "intl"], "X\uff08@AndrewYNg\uff09": ["social", "intl"], "X\uff08@hwchase17\uff09": ["social", "intl"], "X\uff08@bcherny\uff09": ["social", "intl"], "X\uff08@soumithchintala\uff09": ["social", "intl"], "X\uff08@DrJimFan\uff09": ["social", "intl"], "X\uff08@thsottiaux\uff09": ["social", "intl"], "X\uff08@poteto\uff09": ["social", "intl"], "X\uff08@mattpocockuk\uff09": ["social", "intl"], "Reddit r/LocalLLaMA": ["social", "intl"], "Reddit r/MachineLearning": ["social", "intl"]};
+const norm = t => t.toLowerCase().replace(/臺/g, '台').replace(/\s+/g, ' ').trim();
+let rows = [], limit = 100, seq = 0, manifest = {}, months = [], group = '', region = '', loading = true, failed = false;
+function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; }
+function classification(r) {
+  const [g, area] = Object.hasOwn(sourceMap, r.source) ? sourceMap[r.source] : ['media', 'intl'];
+  return [r.source === 'AI Incident Database' ? 'incidents' : ('handle' in r ? 'social' : g), area];
+}
+function md(date) { return `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`; }
+function card(r) {
+  const c = el('article', 'card'), meta = el('p', 'meta'), a = el('a', 'title', r.title), time = el('time', '', md(r.date));
+  time.dateTime = r.date; meta.append(el('span', 'src', r.source), time);
+  if (/^https?:\/\//i.test(r.url)) { a.href = r.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; const ext = el('span', 'ext', '↗'); ext.setAttribute('aria-hidden', 'true'); a.append(ext); }
+  c.append(meta, a); return c;
+}
+function syncURL() {
+  const url = new URL(location.href);
+  for (const key of ['month', 'g', 'r', 'q']) url.searchParams.delete(key);
+  if ($('month').value) url.searchParams.set('month', $('month').value);
+  if (group) url.searchParams.set('g', group);
+  if (region) url.searchParams.set('r', region);
+  if ($('q').value) url.searchParams.set('q', $('q').value);
+  history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+}
+function restoreURL() {
+  const p = new URLSearchParams(location.search);
+  group = $$('[data-group]').some(b => b.dataset.group === p.get('g')) ? p.get('g') : '';
+  region = ['tw', 'intl'].includes(p.get('r')) ? p.get('r') : '';
+  $('q').value = p.get('q') || '';
+  $('month').value = months.includes(p.get('month')) ? p.get('month') : (months[0] || '');
+}
+function controls() {
+  $('q-clear').hidden = !$('q').value;
+  for (const b of $$('[data-group]')) b.setAttribute('aria-pressed', b.dataset.group === group);
+  for (const b of $$('[data-region]')) b.setAttribute('aria-pressed', b.dataset.region === region);
+}
+function render() {
+  controls(); if (loading || failed) return;
+  const q = norm($('q').value);
+  const hit = rows.filter(r => { const [g, area] = classification(r); return (!group || group === g) && (!region || region === area) && (!q || norm(r.source + ' ' + r.title).includes(q)); });
+  $('count').textContent = `符合 ${hit.length} 則`;
+  const sections = new Map();
+  for (const r of hit.slice(0, limit)) {
+    if (!sections.has(r.date)) { const section = el('section', 'timeline'), cards = el('div', 'cards'); section.append(el('h2', '', md(r.date)), cards); sections.set(r.date, {section, cards}); }
+    sections.get(r.date).cards.append(card(r));
+  }
+  $('list').replaceChildren(...[...sections.values()].map(x => x.section));
+  $('empty').hidden = hit.length !== 0; $('more').hidden = hit.length <= limit;
+}
+function busy(value) { loading = value; $('results').setAttribute('aria-busy', String(value)); $('skeleton').hidden = !value; if (value) { $('count').textContent = '資料載入中…'; $('list').replaceChildren(); $('empty').hidden = true; $('more').hidden = true; } }
+async function load() {
+  const mine = ++seq, month = $('month').value; failed = false; busy(true);
+  try {
+    const texts = await Promise.all(['news', 'papers', 'social'].filter(kind => (manifest[kind] || []).includes(month)).map(async kind => {
+      const r = await fetch(`data/${kind}/${month}.jsonl`); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.text();
+    }));
+    if (mine !== seq) return;
+    rows = texts.flatMap(text => text.split('\n').filter(l => l.trim()).map(l => JSON.parse(l))).sort((a, b) => b.date.localeCompare(a.date));
+    limit = 100; busy(false); render();
+  } catch (e) { if (mine === seq) { failed = true; busy(false); $('count').textContent = `讀取失敗：${e.message}`; } }
+}
+async function init() {
+  try {
+    const response = await fetch('data/manifest.json'); if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    manifest = await response.json();
+    months = [...new Set([...(manifest.news || []), ...(manifest.papers || []), ...(manifest.social || [])])].sort().reverse();
+    $('month').replaceChildren(...months.map(x => el('option', '', x))); restoreURL(); controls();
+    if (months.length) { syncURL(); await load(); } else { busy(false); render(); }
+  } catch (e) { failed = true; busy(false); $('count').textContent = `讀取失敗：${e.message}`; }
+}
+function changed() { limit = 100; controls(); syncURL(); render(); }
+$('month').onchange = () => { syncURL(); load(); };
+$('q').oninput = changed;
+$('q-clear').onclick = () => { $('q').value = ''; changed(); $('q').focus(); };
+for (const b of $$('[data-group]')) b.onclick = () => { group = b.dataset.group; changed(); };
+for (const b of $$('[data-region]')) b.onclick = () => { region = b.dataset.region; changed(); };
+$('clear').onclick = () => { const previous = $('month').value; group = ''; region = ''; $('q').value = ''; $('month').value = months[0] || ''; changed(); if ($('month').value !== previous) load(); };
+$('more').onclick = () => { limit += 200; render(); };
+window.addEventListener('popstate', () => { const previous = $('month').value; restoreURL(); controls(); if ($('month').value !== previous) load(); else { limit = 100; render(); } });
+init();
+</script>
+</body>
+</html>

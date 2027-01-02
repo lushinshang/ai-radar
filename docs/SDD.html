@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>AI Radar｜SDD</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--bg:#0d1117;--panel:#151b23;--line:#2d3743;--text:#dde5ee;--muted:#93a1b0;--acc:#4cc9f0;--ok:#4ade80;--warn:#fbbf24}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"Noto Sans TC","PingFang TC",sans-serif;line-height:1.7}
+main{max-width:1080px;margin:0 auto;padding:20px 16px 60px}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+nav a{border:1px solid var(--line);border-radius:999px;padding:6px 14px;color:var(--text);text-decoration:none;font-size:.88rem}
+nav a[aria-current]{border-color:var(--acc);color:var(--acc)}
+h1{font-size:1.5rem;margin:8px 0}h2{font-size:1.15rem;margin:32px 0 10px;border-bottom:1px solid var(--line);padding-bottom:6px}h3{font-size:1rem;margin:18px 0 6px}
+.sub{color:var(--muted);font-size:.9rem;margin:0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.88rem}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--panel);white-space:nowrap}
+.scroll table{min-width:600px}
+code{font-family:ui-monospace,Menlo,monospace;color:var(--ok);font-size:.85em;overflow-wrap:anywhere}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto}
+</style>
+</head>
+<body>
+<main>
+<nav><a href="../index.html">回首頁</a><a href="PRD.html">PRD</a><a href="SDD.html" aria-current=page>SDD</a><a href="flow.html">系統流程圖</a></nav>
+<h1>AI Radar 系統設計文件（SDD）</h1>
+<p class="sub">v1.4｜2026-12-13</p>
+<h2>1. 技術選型</h2><ul><li>Python 3.13，只用標準函式庫</li><li>靜態 HTML 模板，卡片在建站時輸出；前端原生 JavaScript 負責臺北時區時間軸歸類、來源／主題下拉篩選、造訪新增標記與網址狀態同步（無 JS 時退回 :target 標籤篩選）</li><li>資料以 JSONL 存在 repo，網站推到 <code>gh-pages</code> 分支</li><li>來源登記在 <code>collect.SOURCES</code></li></ul><h2>2. 目錄</h2><pre><code>.github/workflows/update.yml
+collect.py   export.py   check.py   build.py   rules.py
+templates/   index.html  history.html  docs.html  style.css
+tests/
+data/        news/YYYY-MM.jsonl  papers/YYYY-MM.jsonl  social/YYYY-MM.jsonl  status.json  manifest.json
+docs/</code></pre><h2>3. 元件</h2><div class="scroll"><table><thead><tr><th>元件</th><th>職責</th></tr></thead><tbody><tr><td><code>collect.py</code></td><td>各來源獨立抓 RSS／Atom、JSON API、網站地圖或列表頁；清潔社群標題（移除 t.co、詞邊界截斷）與網址（移除 utm_*）；單一來源失敗只記在狀態檔</td></tr><tr><td><code>collect.py</code> 社群</td><td><code>osint_x</code>、<code>osint_reddit</code> 讀 karpathy-osint-feed 的 feed.json：schema 版本須為 1.0，產生時間超過 48 小時即失敗，只取指定來源的項目。<code>apify_x</code> 以 gentle_cloud actor 主抓、feedminer 備援（兩者皆支援 Apify 免費方案；原 kaitoeasyapi 已於 2026-12-19 下架），逐帳號抓取，每次同步都執行；每個帳號呼叫前先查本計費週期用量，低於「已過天數 × US$0.16」才呼叫，否則停止剩餘帳號。查到的用量是整個 Apify 帳號的用量，與另一專案共用同一帳號</td></tr><tr><td><code>export.py</code></td><td>併入月檔：欄位白名單、起收日、去重（相容含 utm_* 舊 ID）、每日上限、來源健康</td></tr><tr><td><code>check.py</code></td><td>推送前檢查欄位、長度、網址格式與不該公開的字串</td></tr><tr><td><code>rules.py</code></td><td>AI 關鍵字、離題排除（OFFTOPIC／EXPLICIT_AI）、網址清理、11 個首頁標籤、洩漏字串</td></tr><tr><td><code>build.py</code></td><td>分類、地區、標籤（含 HF Papers／GitHub Trending 來源預設標籤）、時間軸、事件專屬分類，產生靜態頁</td></tr></tbody></table></div><h2>4. 資料模型</h2><p>一行一筆，只寫白名單欄位。</p><div class="scroll"><table><thead><tr><th>類別</th><th>欄位</th></tr></thead><tbody><tr><td><code>news</code></td><td><code>id date source title url seen</code></td></tr><tr><td><code>papers</code></td><td><code>id date source title url seen upvotes</code></td></tr><tr><td><code>social</code></td><td><code>id date source title url seen handle</code></td></tr></tbody></table></div><p>分類、地區與標籤在建站時推導，不寫進資料。只有日期與首次收錄時間 <code>seen</code>，沒有原文發布時刻。社群的 <code>handle</code> 為 <code>@帳號</code>（X）或 <code>r/看板</code>（Reddit）；標題以 <code>RT @</code> 開頭者即轉推。</p>
+<h2>5. 合併與健康規則</h2><ul><li>同一 <code>id</code> 全站一筆（相容清理 utm_* 後的網址對應），保留最早日期與 <code>seen</code>；沒再出現的舊資料不刪</li><li>科技新報同路徑以路徑、日期、標題合併；Hacker News 與 AI Incident Database 轉貼同一網址時保留原出處</li><li>起收日以前與晚於明天的日期不收；中央社每天最多 3 則</li><li>網址是去重鍵：來源換網域時，要同步改已入庫的 <code>id</code> 與 <code>url</code></li><li>來源本次失敗就沿用舊資料；全部失敗才算整次失敗</li><li>解析筆數為 0 或低於平常 30% 標「筆數異常」</li><li>首頁超過 18 小時沒更新顯示警示</li></ul><h2>6. 排程與部署</h2><div class="scroll"><table><thead><tr><th>觸發</th><th>時間（臺北）</th></tr></thead><tbody><tr><td>Apps Script（主要）</td><td>約 06:40、10:40、14:40、18:40</td></tr><tr><td>GitHub cron（保底）</td><td>07:00、11:00、15:00、19:00</td></tr><tr><td>push 到 main</td><td>改到收集、匯出、建站程式、模板、docs 或 workflow 時；同樣會收集資料並呼叫 Apify</td></tr><tr><td>手動</td><td>Actions 頁面或本機腳本</td></tr></tbody></table></div><p>workflow 依序執行：測試 → 收集 → 匯出 → 提交資料 → 檢查 → 推送 → 建站 → 發布。失敗開 issue，恢復後關閉。</p><h2>7. 安全與公開邊界</h2><ul><li>workflow 預設唯讀，只有更新 job 有 <code>contents: write</code> 與 <code>issues: write</code>；Actions 以 commit SHA 釘選</li><li>外部回應解壓後設大小上限；一般欄位 300 字、id 與網址 600 字；日期或網址格式不符就丟掉</li><li>標題一律跳脫後輸出，只允許 http／https 連結</li><li>金鑰只放在平台的 secrets 或指令碼屬性</li><li><code>APIFY_TOKEN</code> 是 Actions secret，只在 collect 這一步以 env 注入，只放 <code>Authorization</code> 標頭；效期 90 天，到期需更新</li></ul><h2>8. 驗證方式</h2><pre><code>python3 -m unittest discover -s tests
+python3 collect.py --out incoming
+python3 export.py incoming
+python3 check.py
+python3 build.py</code></pre>
+</main>
+
+</body>
+</html>
